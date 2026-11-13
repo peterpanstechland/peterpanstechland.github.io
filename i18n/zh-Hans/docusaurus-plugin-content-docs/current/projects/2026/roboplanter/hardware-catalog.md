@@ -17,8 +17,8 @@ RoboPlanter 使用 **HONOR Robot Phone** 作为 YOYO 对话入口，使用 **See
 
 - [荣耀 Robot Phone 官方产品页](https://www.honor.com/cn/phones/honor-robot-phone/)
 - [荣耀开发者平台](https://developer.honor.com/cn/manageCenter/app/E00225?~id=225)
-- [从零搭建 YOYO Skill：文件、导入与手机测试](/docs/projects/2026/roboplanter/honor-platform)
-- [首次配对与日常使用](/docs/projects/2026/roboplanter/yoyo-companion)
+- [从零搭建 YOYO Skill：文件、导入与手机测试](/zh-Hans/docs/projects/2026/roboplanter/honor-platform)
+- [首次配对与日常使用](/zh-Hans/docs/projects/2026/roboplanter/yoyo-companion)
 
 ## Seeed Studio XIAO ESP32-S3 Plus · 连接外设
 
@@ -28,8 +28,8 @@ RoboPlanter 使用 **HONOR Robot Phone** 作为 YOYO 对话入口，使用 **See
 
 - [XIAO ESP32-S3 Plus 官方产品页](https://www.seeedstudio.com/Seeed-Studio-XIAO-ESP32S3-Plus-p-6361.html)
 - [Seeed × HONOR XIAO Robot Kit 官方入门指南](https://seeedstudio.feishu.cn/wiki/GSUEwlzdeidjCakyywNcz1dknJc)
-- [认板、备份、构建和首次读取](/docs/projects/2026/roboplanter/hardware-quickstart)
-- [当前接口与供电分配](/docs/projects/2026/roboplanter/hardware-wiring)
+- [认板、备份、构建和首次读取](/zh-Hans/docs/projects/2026/roboplanter/hardware-quickstart)
+- [当前接口与供电分配](/zh-Hans/docs/projects/2026/roboplanter/hardware-wiring)
 
 **Plus 与 ESP32-S3 Sense 的引脚和扩展方式不同。** 本工程使用 Plus 的配置；Sense 摄像头扩展板不能直接当作 Plus 的兼容配件使用。
 
@@ -41,16 +41,16 @@ RoboPlanter 使用 **HONOR Robot Phone** 作为 YOYO 对话入口，使用 **See
 
 - [SenseCAP Indicator D1 官方产品页](https://www.seeedstudio.com/SenseCAP-Indicator-D1-p-5643.html)
 - [Indicator RP2040 Grove ADC 官方教程](https://wiki.seeedstudio.com/SenseCAP_Indicator_RP2040_Grove_ADC/)
-- [土壤与水箱校准](/docs/projects/2026/roboplanter/sensor-calibration)
-- [设备通信与接线总表](/docs/projects/2026/roboplanter/hardware-wiring)
+- [土壤与水箱校准](/zh-Hans/docs/projects/2026/roboplanter/sensor-calibration)
+- [设备通信与接线总表](/zh-Hans/docs/projects/2026/roboplanter/hardware-wiring)
 
 上图保留原厂示例界面。安装 RoboPlanter 固件后，屏幕显示本项目的植物养成、设备读数与设置界面。D1 自身不包含 D1S 等型号的空气质量传感器配置，本项目另外接入 SEN54。
 
 ## 其他模块怎么选
 
-当前组合还包括 SEN54、Grove Light Sensor v1.2、Grove Ultrasonic Ranger v2.0、Grove Relay v1.2、10 颗 WS2813 灯带、电容式土壤探头和 EM5826H 串口热敏打印机。选型时先核对版本、工作电压和协议；同样外观不代表同样接法。
+当前组合还包括 SEN54、Grove Light Sensor v1.2、Grove Ultrasonic Ranger v2.0、Grove Relay v1.2、30 颗 WS2813 灯带、电容式土壤探头和 EM5826H 热敏打印机（当前使用BLE传输）。选型时先核对版本、工作电压和协议；同样外观不代表同样接法。
 
-从 [接线总表](/docs/projects/2026/roboplanter/hardware-wiring) 查看实际引脚和电源分配，再按 [灯带教程](/docs/projects/2026/roboplanter/ws2812-lighting) 与 [UART 打印教程](/docs/projects/2026/roboplanter/uart-printer) 单独测试。先完成传感器读取，再接执行器负载。
+从 [接线总表](/zh-Hans/docs/projects/2026/roboplanter/hardware-wiring) 查看实际引脚和电源分配，再按 [灯带教程](/zh-Hans/docs/projects/2026/roboplanter/ws2812-lighting) 与 [UART 打印教程](/zh-Hans/docs/projects/2026/roboplanter/uart-printer) 单独测试。先完成传感器读取，再接执行器负载。
 
 ## 图片来源
 

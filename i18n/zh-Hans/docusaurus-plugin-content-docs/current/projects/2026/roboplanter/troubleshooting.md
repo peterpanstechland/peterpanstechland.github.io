@@ -1,13 +1,13 @@
 ---
 title: "排障与恢复"
 description: "从电源、串口、构建、显示、HTTP 到 BLE 的故障诊断。"
-sidebar_position: 20
+sidebar_position: 21
 hide_title: true
 ---
 
 # RoboPlanter 排障：从供电到手机回包
 
-配合 [硬件教程](/docs/projects/2026/roboplanter/hardware-quickstart) 与 [BLE 教程](/docs/projects/2026/roboplanter/ble-integration) 使用。例子中的端口和 ID 必须替换为当前真实值；不凭旧 COM 号选择设备。
+配合 [硬件教程](/zh-Hans/docs/projects/2026/roboplanter/hardware-quickstart) 与 [BLE 教程](/zh-Hans/docs/projects/2026/roboplanter/ble-integration) 使用。例子中的端口和 ID 必须替换为当前真实值；不凭旧 COM 号选择设备。
 
 ## 先止损，再定位
 
@@ -160,7 +160,7 @@ Wi-Fi 关联与 HTTP 业务是两层。依次检查：
 ## 土壤一直 `null` / `0` / `4095` / 百分比反了
 
 - `null` 且 `valid:false`：当前先检查Indicator RP2040的GPIO27、内部UART、PLANTER_ENABLE_LOCAL_SOIL、XIAO的ROBO_ENABLE_REMOTE_SOIL和HTTP上传；缺值不等于“极干”。
-- 原始值有变化但 `percent:null`：尚未保存合法的干/湿参考点，这是预期。在“设置 → 花盆连接 → 传感器校准”采集两点（0–4095，差至少64）并保存。详见[校准教程](/docs/projects/2026/roboplanter/sensor-calibration)。
+- 原始值有变化但 `percent:null`：尚未保存合法的干/湿参考点，这是预期。在“设置 → 花盆连接 → 传感器校准”采集两点（0–4095，差至少64）并保存。详见[校准教程](/zh-Hans/docs/projects/2026/roboplanter/sensor-calibration)。
 - 长期为 0 或 4095：检查信号脚、共地、电源、输出范围、短路/饱和、探头是否断开。ADC 返回合法数不证明电气正常。
 - 值漂移：先固定插入深度、基质与电源，检查探头型号及负载。不要直接把噪声解释为浇水需求。
 - 百分比方向不符：按实际干参考填 `ROBO_SOIL_DRY_RAW`，湿参考填 `ROBO_SOIL_WET_RAW`；值大小不预设。不要把“dry 应该更大”写成所有传感器的规律。
@@ -175,6 +175,8 @@ Wi-Fi 关联与 HTTP 业务是两层。依次检查：
 
 核对SERVO2 GPIO8单SIG和独立3.3V；保持探头干燥并对准平面，避开过近目标和箱壁。未建水箱、未标定或泵未启用时，按钮不可用是当前正确状态，不删除保护条件。
 
+若温湿度和土壤仍更新，只有水箱无读数，先查看主控 `water_tank`：`echo_timeout` 表示没有完成一次有效脉宽测量；`signal_high_after_timeout` 表示超时后 SIG 仍为高；非零 `echo_us` 配合 `out_of_range` 表示测得脉宽超出允许距离；`stale` 表示采样过期。不要把超时直接认定为模块损坏。先用固定平板测试，再断电重插和测量模块端 VCC/GND，区分目标、接线与供电问题。[Seeed 官方说明](https://wiki.seeedstudio.com/Grove-Ultrasonic_Ranger/)要求避免热插拔，V2 支持 3.3V 系统；当前分线使用独立 3.3V，勿直接改接 Servo 5V 或让 5V 回波进入 GPIO。排查期间保留无效水位的禁泵保护。
+
 ## 灯带没亮 / 颜色异常
 
 先看 `light.enabled`；如果 false，检查总开关、非默认令牌和灯外设开关。若 `on:true` 但实物没亮，断电后核对 DIN/DOUT、GND、额定供电、灯数、协议和驱动缓冲；软件状态表示命令，不是光学反馈。
@@ -185,7 +187,7 @@ Wi-Fi 关联与 HTTP 业务是两层。依次检查：
 
 `completed` 或 `bytes_sent` 只代表 UART 发完。核对独立电源及峰值电流、上纸/盖板、实际波特率、8N1、TX→RX 和共地。TTL RX 是否识别 3.3 V、打印机 TX 是否会超过 ESP32 允许输入，必须按实际型号确认。
 
-可先发一条短小票。乱码时先排查波特率和协议，不连续重印；新版支持中英文点阵与显式启用的切刀，USB-only 驱动和机械反馈尚未实现。`printer_write_failed` 表示发送中断，随后 `recovery_required` 会锁住打印。先保留原 ID 查结果、检查纸面及连接，再重启打印机和主控清除残留；不能自动重放未知任务。屏幕按钮不可用时进入“设置 → 花盆连接”查看网络、地址和鉴权原因，按 [打印教程](/docs/projects/2026/roboplanter/uart-printer) 配对。
+可先发一条短小票。乱码时先排查波特率和协议，不连续重印；新版支持中英文点阵与显式启用的切刀，USB-only 驱动和机械反馈尚未实现。`printer_write_failed` 表示发送中断，随后 `recovery_required` 会锁住打印。先保留原 ID 查结果、检查纸面及连接，再重启打印机和主控清除残留；不能自动重放未知任务。屏幕按钮不可用时进入“设置 → 花盆连接”查看网络、地址和鉴权原因，按 [打印教程](/zh-Hans/docs/projects/2026/roboplanter/uart-printer) 配对。
 
 ## BLE 找不到设备 / 连得上但收不到业务回包
 
@@ -198,7 +200,7 @@ Wi-Fi 关联与 HTTP 业务是两层。依次检查：
 
 普通 BLE 客户端成功但荣耀失败，记录两者的实际请求字节长度、MTU/长写能力和回包，定位在手机工具层；不要把固件鉴权删掉迁就不支持的客户端。
 
-v2业务 `E:PAIR` 查系统绑定与本次加密状态；`E:FORMAT` 查完整帧/长写/字段；`E:SIZE` 查字节数；`E:FIELD` 查查询名；`E:STALE` 查采样任务；`E:id:TIME/LOCK/OFF/BUSY/ID/FULL` 按 [BLE 契约](/docs/projects/2026/roboplanter/ble-integration) 处理。空气回复的 `A:raw:valid` 不等于动作的 `A:id`。
+v2业务 `E:PAIR` 查系统绑定与本次加密状态；`E:FORMAT` 查完整帧/长写/字段；`E:SIZE` 查字节数；`E:FIELD` 查查询名；`E:STALE` 查采样任务；`E:id:TIME/LOCK/OFF/BUSY/ID/FULL` 按 [BLE 契约](/zh-Hans/docs/projects/2026/roboplanter/ble-integration) 处理。空气回复的 `A:raw:valid` 不等于动作的 `A:id`。
 
 ## 手机要配对码，但不知道在哪里看
 
@@ -278,4 +280,4 @@ printf '%s  %s\n' "$rp_expected_hash" "$rp_backup" | sha256sum --check - || exit
 
 不要附完整 Flash 备份、`config.local.h` / `local_config.h`、`.env`、原始账号截图或带令牌的完整 BLE/HTTP 抓包到公开 issue。可以保留字段名和请求字节长度，敏感值替换为 `[redacted]`。未验证的判断写成“怀疑/待测”，不要写成硬件故障定论。
 
-来源：[固件说明](/roboplanter/source/firmware/xiao/README.md.txt)、[设备协议](/roboplanter/source/docs/device-protocol.md.txt)、[接线依据](/docs/projects/2026/roboplanter/hardware-wiring)、[Indicator 板级说明](/roboplanter/source/firmware/indicator/README.md.txt)、[Seeed XIAO 官方指南](https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/)、[Seeed Indicator 官方指南](https://wiki.seeedstudio.com/SenseCAP_Indicator_ESP32_Arduino/)、[Espressif esptool v4 命令](https://docs.espressif.com/projects/esptool/en/release-v4/esp32s3/esptool/basic-commands.html)、[荣耀 BLE 官方文档](https://developer.honor.com/cn/doc/guides/101781)。
+来源：[固件说明](/roboplanter/source/firmware/xiao/README.md.txt)、[设备协议](/roboplanter/source/docs/device-protocol.md.txt)、[接线依据](/zh-Hans/docs/projects/2026/roboplanter/hardware-wiring)、[Indicator 板级说明](/roboplanter/source/firmware/indicator/README.md.txt)、[Seeed XIAO 官方指南](https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/)、[Seeed Indicator 官方指南](https://wiki.seeedstudio.com/SenseCAP_Indicator_ESP32_Arduino/)、[Espressif esptool v4 命令](https://docs.espressif.com/projects/esptool/en/release-v4/esp32s3/esptool/basic-commands.html)、[荣耀 BLE 官方文档](https://developer.honor.com/cn/doc/guides/101781)。

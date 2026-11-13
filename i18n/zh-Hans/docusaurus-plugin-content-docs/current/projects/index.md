@@ -6,11 +6,11 @@ slug: /projects
 ---
 
 <!-- ROBOPLANTER:START -->
-### [工位搭子 · RoboPlanter](/docs/projects/2026/roboplanter/)
+### [工位搭子 · RoboPlanter](/zh-Hans/docs/projects/2026/roboplanter/)
 
 你先下班，我负责发芽。YOYO Skill、XIAO 设备控制、Indicator 像素养成，以及可供自带硬件使用的离线 Device Kit。
 
-[互动体验与原创工位海报](https://peterpanstechland.github.io/roboplanter/) · [硬件与荣耀平台教程](/docs/projects/2026/roboplanter/hardware-quickstart) · [设备接入方案](/docs/projects/2026/roboplanter/device-platform)
+[互动体验与原创工位海报](https://peterpanstechland.github.io/roboplanter/) · [硬件与荣耀平台教程](/zh-Hans/docs/projects/2026/roboplanter/hardware-quickstart) · [设备接入方案](/zh-Hans/docs/projects/2026/roboplanter/device-platform)
 
 **进度：** 2026-10-29：手机加密配对及YOYO实时读取已通过；中文日签、预览一致性与自动切纸已验收。SEN54、环境光和超声波已接入，继电器空载通过；水箱和实际标定获用户确认后，本机12V/150mA泵已启用；屏幕已有校准工具与自动灯光阈值设置。手机动作仍待逐项验收，网页交互为模拟。
 <!-- ROBOPLANTER:END -->

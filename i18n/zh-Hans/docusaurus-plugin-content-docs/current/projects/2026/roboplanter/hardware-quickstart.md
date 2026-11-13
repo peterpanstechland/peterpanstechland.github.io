@@ -9,15 +9,15 @@ hide_title: true
 
 适用工程：`firmware/xiao` 和 `firmware/indicator`。命令中的端口、目录和设备名称按本机实际值填写。
 
-建议按 **空载只读 → 单个传感器 → 灯 → 打印 → 最后水泵 → 手机 BLE** 的顺序走完，每一步通过后再增加下一件外设。任何未知型号都先保持禁用。手机接入见 [BLE 教程](/docs/projects/2026/roboplanter/ble-integration)，异常见 [排障手册](/docs/projects/2026/roboplanter/troubleshooting)。
+建议按 **空载只读 → 单个传感器 → 灯 → 打印 → 最后水泵 → 手机 BLE** 的顺序走完，每一步通过后再增加下一件外设。任何未知型号都先保持禁用。手机接入见 [BLE 教程](/zh-Hans/docs/projects/2026/roboplanter/ble-integration)，异常见 [排障手册](/zh-Hans/docs/projects/2026/roboplanter/troubleshooting)。
 
-先在 [三维接线实验室](https://peterpanstechland.github.io/roboplanter/#wiring-lab) 认接口：切换 XIAO / Indicator，点选外设，查看供电、信号与验证三步。图示可旋转和拆层，布局及模块外形均已简化，不能代替实物丝印或工程图；移动光点也不是实时电流。Indicator 土壤采集使用可选的 RP2040 程序；超声波测距与软件水位保护已实现，本机水箱、进出水和实际标定已获用户确认，泵已启用；短时出水与最终保护另行验收。完整分配见 [接线文档](/docs/projects/2026/roboplanter/hardware-wiring)。
+先在 [三维接线实验室](https://peterpanstechland.github.io/roboplanter/#wiring-lab) 认接口：切换 XIAO / Indicator，点选外设，查看供电、信号与验证三步。图示可旋转和拆层，布局及模块外形均已简化，不能代替实物丝印或工程图；移动光点也不是实时电流。Indicator 土壤采集使用可选的 RP2040 程序；超声波测距与软件水位保护已实现，本机水箱、进出水和实际标定已获用户确认，泵已启用；短时出水与最终保护另行验收。完整分配见 [接线文档](/zh-Hans/docs/projects/2026/roboplanter/hardware-wiring)。
 
 ## 硬件认图
 
 <a href="https://www.honor.com/cn/phones/honor-robot-phone/" target="_blank" rel="noopener noreferrer"><img src="/roboplanter/assets/hardware/honor-robot-phone.webp" alt="HONOR Robot Phone 官方产品图" width="100" /></a> <a href="https://www.seeedstudio.com/Seeed-Studio-XIAO-ESP32S3-Plus-p-6361.html" target="_blank" rel="noopener noreferrer"><img src="/roboplanter/assets/hardware/xiao-esp32s3-plus.jpg" alt="Seeed XIAO ESP32-S3 Plus 官方产品图" width="200" /></a> <a href="https://www.seeedstudio.com/SenseCAP-Indicator-D1-p-5643.html" target="_blank" rel="noopener noreferrer"><img src="/roboplanter/assets/hardware/sensecap-indicator-d1.png" alt="Seeed SenseCAP Indicator D1 官方产品图，原厂示例界面" width="200" /></a>
 
-从左到右为 **HONOR Robot Phone**（YOYO 对话）、**Seeed XIAO ESP32-S3 Plus**（配合 Robot Board 控制外设）、**Seeed SenseCAP Indicator D1**（显示与触摸）。点击图片可打开官方产品页，型号说明和全部链接见 [硬件图鉴](/docs/projects/2026/roboplanter/hardware-catalog)。产品图来自各厂商官方页面。
+从左到右为 **HONOR Robot Phone**（YOYO 对话）、**Seeed XIAO ESP32-S3 Plus**（配合 Robot Board 控制外设）、**Seeed SenseCAP Indicator D1**（显示与触摸）。点击图片可打开官方产品页，型号说明和全部链接见 [硬件图鉴](/zh-Hans/docs/projects/2026/roboplanter/hardware-catalog)。产品图来自各厂商官方页面。
 
 ## 1. 先确认你拿到的是哪块板
 
@@ -35,7 +35,7 @@ XIAO 是实际测量与执行控制器；Indicator 是 Wi-Fi 显示和手动操�
 电脑/Indicator -- 同一 2.4 GHz Wi-Fi --> XIAO HTTP API
 荣耀手机      -- BLE -----------> 同一台 XIAO
                                       |
-                             传感器 / 灯 / 外置泵驱动 / UART 打印机
+                             传感器 / 灯 / 继电器水泵 / BLE 打印机
 ```
 
 ![XIAO、手机、Indicator 与独立负载的连接逻辑](/roboplanter/assets/wiring-overview.svg)
@@ -62,7 +62,7 @@ Indicator 内部的 ESP32-S3 与 RP2040 已有连接。默认屏幕工程刷写 
 - 当前为 SEN54（独立5V、I²C信号3.3V）、Grove Light Sensor v1.2、Ultrasonic Ranger v2.0、Relay v1.2；DHT20、Air Quality和UV已替换。
 - 可选 GRB、800 kHz 单线灯带；明确灯数、电流及供电规格。
 - 水泵：独立额定电源、适合启动电流的外置驱动、3.3 V 可识别且高电平开启的逻辑输入、输入下拉、适合负载的续流/瞬态保护、可立即切断泵支路的物理开关。
-- 打印机：明确型号、额定供电、UART 波特率、TTL 电平和 ASCII/LF 协议；必要的电平转换。
+- 打印机：当前为EM5826H，独立供电、开机双击走纸键开启蓝牙，XIAO通过BLE发送ESC/POS位图与切纸命令。USB/TTL线断开，不与超声波GPIO44共用。历史UART方案仅供排障参考。
 
 **首次只使用一个已确认的 USB 供电/下载入口。** 附件要求不要同时连接 XIAO 顶部 USB-C 与 Robot Board 的 5 V USB-C。没有核对供电路径前，也不要把 USB、外部 5 V 和电池同时接上。载板电池口按原板设计使用，不接 12 V。
 
@@ -197,7 +197,7 @@ wc -c "$rp_backup"
 sha256sum "$rp_backup"
 ```
 
-通过条件：XIAO 备份恰为 **16,777,216 字节**，Indicator 恰为 **8,388,608 字节**，`verify_flash` 成功。把型号、容量、日期、哈希和对应文件记在本地。完整 Flash 可能含密码、令牌、个人配置；`build/` 已忽略，备份不提交到仓库。需要恢复时只使用这台板自己的完整备份，见 [排障：恢复](/docs/projects/2026/roboplanter/troubleshooting#恢复原来的-esp32-固件)。
+通过条件：XIAO 备份恰为 **16,777,216 字节**，Indicator 恰为 **8,388,608 字节**，`verify_flash` 成功。把型号、容量、日期、哈希和对应文件记在本地。完整 Flash 可能含密码、令牌、个人配置；`build/` 已忽略，备份不提交到仓库。需要恢复时只使用这台板自己的完整备份，见 [排障：恢复](/zh-Hans/docs/projects/2026/roboplanter/troubleshooting#恢复原来的-esp32-固件)。
 
 ## 5. 明确选择目标，再手动上传
 
@@ -287,7 +287,7 @@ export ROBOPLANTER_TOKEN
 # 使用后执行：unset ROBOPLANTER_TOKEN
 ```
 
-固件中的令牌仍存在 Flash，本地进程环境也不是硬件密钥保险箱；这是受控原型的鉴权方式。HTTP没有TLS，应只用于受控局域网。当前YOYO使用可选的SC+MITM绑定BLE，HTTP令牌不进入Skill；见[BLE v2教程](/docs/projects/2026/roboplanter/ble-integration)。
+固件中的令牌仍存在 Flash，本地进程环境也不是硬件密钥保险箱；这是受控原型的鉴权方式。HTTP没有TLS，应只用于受控局域网。当前YOYO使用可选的SC+MITM绑定BLE，HTTP令牌不进入Skill；见[BLE v2教程](/zh-Hans/docs/projects/2026/roboplanter/ble-integration)。
 
 ## 8. 逐件接线和启用
 
@@ -295,11 +295,11 @@ export ROBOPLANTER_TOKEN
 
 ### 8.1 先按最新总表接线
 
-[2026-10-29硬件接线总表](/docs/projects/2026/roboplanter/hardware-wiring)是当前接线依据。Robot Board的分配为：SERVO1/GPIO42继电器、SERVO2/GPIO8超声波、SERVO3/GPIO1环境光、SERVO4/GPIO7打印TX；土壤在Indicator RP2040 GPIO27。M2/J9不用。
+[最新硬件接线总表](/zh-Hans/docs/projects/2026/roboplanter/hardware-wiring)是当前接线依据。当前Robot Board分配为：SERVO1/GPIO42继电器、UART RX/D7/GPIO44超声波、SERVO3/GPIO1环境光；打印机走BLE且TTL断开；土壤在Indicator RP2040 GPIO27。M2/J9不用。
 
 土壤探头按3.3V供电，黄线接Indicator左侧Grove GPIO27；RP2040运行仓库的soil_uart.py，屏幕开启PLANTER_ENABLE_LOCAL_SOIL，XIAO开启ROBO_ENABLE_REMOTE_SOIL，并关闭ROBO_ENABLE_SOIL。内部UART和HTTP会把原始值汇总给XIAO。数据断线必须失效。
 
-在实际探头、基质和插入深度下，通过 **设置 → 花盆连接 → 传感器校准 → 土壤** 采集干/湿参考并保存到主控。两值必须在0–4095内，差至少64；具体步骤见[校准教程](/docs/projects/2026/roboplanter/sensor-calibration)。编译期的ROBO_SOIL_DRY_RAW/ROBO_SOIL_WET_RAW仅作为没有保存记录时的初始值。未标定时percent为空是正确结果。百分比只是相对干湿，不是体积含水率；本机尚未完成实际基质标定。
+在实际探头、基质和插入深度下，通过 **设置 → 花盆连接 → 传感器校准 → 土壤** 采集干/湿参考并保存到主控。两值必须在0–4095内，差至少64；具体步骤见[校准教程](/zh-Hans/docs/projects/2026/roboplanter/sensor-calibration)。编译期的ROBO_SOIL_DRY_RAW/ROBO_SOIL_WET_RAW仅作为没有保存记录时的初始值。未标定时percent为空是正确结果。百分比只是相对干湿，不是体积含水率；本机尚未完成实际基质标定。
 
 ### 8.2 SEN54统一温湿度和空气感知
 
@@ -310,8 +310,8 @@ SEN54的SCL→IIC pin1/GPIO6，SDA→pin2/GPIO5，地址0x69。**VCC独立5V，�
 ### 8.3 环境光与超声波
 
 - Light Sensor v1.2黄线OUT→SERVO3/J13 pin1，D0/GPIO1；红线另取3.3V、黑共地、白不接。启用ROBO_ENABLE_AMBIENT_LIGHT及ROBO_AUX_PINS_CONFIRMED；UV/本地土壤保持0。遮挡响应已通过，ADC不是lux。
-- Ultrasonic Ranger v2.0黄线SIG→SERVO2/J5 pin1，D9/GPIO8；红线另取3.3V、黑共地、白不接。启用ROBO_ENABLE_ULTRASONIC及ROBO_ULTRASONIC_WIRING_CONFIRMED；AIR保持0。单SIG双向测距，不能插IIC口。
-- 先对准10–30cm平整物体验证变化。当前只验收距离，水箱未建好，不能报告余水百分比。后续满/空/停泵距离标定见[接线总表](/docs/projects/2026/roboplanter/hardware-wiring)。
+- Ultrasonic Ranger v2.0黄线SIG→UART/J10 pin2，RX/D7/GPIO44，设置`ROBO_ULTRASONIC_GPIO=44`；红线另取3.3V、黑共地、白不接。启用ROBO_ENABLE_ULTRASONIC及ROBO_ULTRASONIC_WIRING_CONFIRMED；AIR保持0。单SIG双向测距，不能插IIC口。
+- 先对准10–30cm平整物体验证变化。当前只验收距离，水箱未建好，不能报告余水百分比。后续满/空/停泵距离标定见[接线总表](/zh-Hans/docs/projects/2026/roboplanter/hardware-wiring)。
 
 ### 8.4 灯带
 
@@ -331,11 +331,13 @@ SEN54的SCL→IIC pin1/GPIO6，SDA→pin2/GPIO5，地址0x69。**VCC独立5V，�
 "$rp_python" tools/device_cli.py light off
 ```
 
-通过条件是回复 `completed`、`light.on` 与实物一致。然后逐项尝试 `light on --effect breath`、`chase`、`rainbow`，每次观察后可用 `light off` 关闭。HTTP 状态的 `light.effect` 应对应所选模式；旧开灯命令仍使用 `solid`。完整模式、BLE 格式和验收见 [WS2812 教程](/docs/projects/2026/roboplanter/ws2812-lighting)。这是装饰灯，不是标定过的植物生长灯；没有远程任意调色、亮度或速度接口。
+通过条件是回复 `completed`、`light.on` 与实物一致。然后逐项尝试 `light on --effect breath`、`chase`、`rainbow`，每次观察后可用 `light off` 关闭。HTTP 状态的 `light.effect` 应对应所选模式；旧开灯命令仍使用 `solid`。完整模式、BLE 格式和验收见 [WS2812 教程](/zh-Hans/docs/projects/2026/roboplanter/ws2812-lighting)。这是装饰灯，不是标定过的植物生长灯；没有远程任意调色、亮度或速度接口。
 
 ### 8.5 UART 打印机
 
-先确认供电与 TTL 电平。断电后将 **SERVO4/J14 pin1 / D8 / GPIO7 → 打印机 RX**；打印机 TX 确认是 3.3V 逻辑或加电平转换后 → 原 UART/J10 pin2 / GPIO44。公共 GND → J10 pin4，GPIO43 不接打印机。SERVO4 不能同时接泵或舵机，打印与泵使用不同GPIO；控制器限制两者不能同时运行。**打印机独立供电，SERVO4 的 Motor5V 和 UART 的 3.3V 都不接打印机电源。** 详细接线与验收见 [UART 打印机](/docs/projects/2026/roboplanter/uart-printer)。
+当前整机采用BLE打印，UART RX/D7/GPIO44已用于超声波，打印机TTL信号线全部断开。以下仅保留历史UART方案，不能与当前接线混用。
+
+先确认供电与 TTL 电平。断电后将 **SERVO4/J14 pin1 / D8 / GPIO7 → 打印机 RX**；打印机 TX 确认是 3.3V 逻辑或加电平转换后 → 原 UART/J10 pin2 / GPIO44。公共 GND → J10 pin4，GPIO43 不接打印机。SERVO4 不能同时接泵或舵机，打印与泵使用不同GPIO；控制器限制两者不能同时运行。**打印机独立供电，SERVO4 的 Motor5V 和 UART 的 3.3V 都不接打印机电源。** 详细接线与验收见 [UART 打印机](/zh-Hans/docs/projects/2026/roboplanter/uart-printer)。
 
 设置实际 `ROBO_PRINTER_BAUD`，确认换线后设置 `ROBO_ENABLE_PRINTER 1`、`ROBO_PRINTER_HARDWARE_CONFIRMED 1`、`ROBO_PRINTER_D8_WIRING_CONFIRMED 1`，并保持动作总开关及非默认令牌；泵继续关闭。先发送短 ASCII：
 
@@ -363,7 +365,7 @@ Relay v1.2的SIG→SERVO1/J1 pin1，D15/GPIO42，模块电源按已确认的3.3�
 
 ## 9. 每一步如何记验收结果
 
-把记录存到本地或使用 [验收记录](/docs/projects/2026/roboplanter/acceptance)，不要上传凭据。每项至少记录日期、板型、固件 Git 提交、构建配置摘要（不含密码）、测试操作、预期、实际软件结果、实物观察、通过/失败和问题编号。
+把记录存到本地或使用 [验收记录](/zh-Hans/docs/projects/2026/roboplanter/acceptance)，不要上传凭据。每项至少记录日期、板型、固件 Git 提交、构建配置摘要（不含密码）、测试操作、预期、实际软件结果、实物观察、通过/失败和问题编号。
 
 完成层级应分开写：
 
@@ -377,7 +379,7 @@ Relay v1.2的SIG→SERVO1/J1 pin1，D15/GPIO42，模块电源按已确认的3.3�
 ## 10. 来源与进一步阅读
 
 - 引脚、电源网络：套件 V1.0 原理图第5–6页；接线前核对实物板型与丝印。
-- 实现真值：[XIAO 配置](/roboplanter/source/firmware/xiao/include/robo_config.h.txt)、[XIAO 主程序](/roboplanter/source/firmware/xiao/src/main.cpp.txt)、[控制核心](/roboplanter/source/firmware/xiao/include/controller.h.txt)、[Indicator 配置](/roboplanter/source/firmware/indicator/include/config.h.txt)、[两板协议](/roboplanter/source/docs/device-protocol.md.txt)、[已有接线说明](/docs/projects/2026/roboplanter/hardware-wiring)。
+- 实现真值：[XIAO 配置](/roboplanter/source/firmware/xiao/include/robo_config.h.txt)、[XIAO 主程序](/roboplanter/source/firmware/xiao/src/main.cpp.txt)、[控制核心](/roboplanter/source/firmware/xiao/include/controller.h.txt)、[Indicator 配置](/roboplanter/source/firmware/indicator/include/config.h.txt)、[两板协议](/roboplanter/source/docs/device-protocol.md.txt)、[已有接线说明](/zh-Hans/docs/projects/2026/roboplanter/hardware-wiring)。
 - [Seeed XIAO ESP32-S3 系列官方指南](https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/)：型号、引脚与下载模式；本项目依赖以仓库固定版本为准。
 - [Seeed Indicator Arduino 官方指南](https://wiki.seeedstudio.com/SenseCAP_Indicator_ESP32_Arduino/)：双 MCU、CH340 ESP32 端口、屏幕/OPI PSRAM 背景。
 - [PlatformIO Core 官方安装说明](https://docs.platformio.org/en/latest/core/installation/methods/installer-script.html)、[Espressif esptool v4 基础命令](https://docs.espressif.com/projects/esptool/en/release-v4/esp32s3/esptool/basic-commands.html)：本教程固定 v4 命令语法，避免与 v5 的命令拼写混用。

@@ -1,68 +1,44 @@
 ---
-title: "YOYO陪伴与设备控制"
-description: "Robot Phone入口、首次配对、场景日签、共享番茄钟与日常话术。"
+title: "Talk to the desk companion"
+description: "YOYO supplies conversation and the official BLE tool. XIAO supplies real measurements and executes validated commands. The Indicator shows connection stages and handles touch interactions. The phone d"
 sidebar_position: 6
 hide_title: true
 ---
 
-# YOYO 日常交互与首次连接
+# Talk to the desk companion
 
-更新：2026-10-29。私有Skill为 **RoboPlanter工位盆栽伙伴 0.4.0**。首次绑定和“读取工位状态”已通过；其余手机动作待分别验收。
+YOYO supplies conversation and the official BLE tool. XIAO supplies real measurements and executes validated commands. The Indicator shows connection stages and handles touch interactions. The phone does **not** pair with the Indicator.
 
-## 找到六位配对码
+## First connection
 
-1. 两板供电并接同一2.4GHz Wi-Fi，Indicator“设置 → 花盆连接”显示花盆可用。
-2. 打开“YOYO与场景小票”，点 **“开启两分钟配对”**。
-3. 手机系统蓝牙选择对应RoboPlanter，输入 **Indicator该页面显示的六位码**。不是手机锁屏密码，不在技能文件里。
-4. 主控确认绑定后，打开手机Skill，说“读取工位状态”。
+Use the private Skill entry currently named **RoboPlanter工位小芽** on the development phone. On the Indicator, open Settings → Planter connection → YOYO and scene tickets → Show six-digit pairing code. Pair the phone with the XIAO's `RoboPlanter-…` name using the current code. Codes expire; do not reuse an old screenshot or paste a pairing code into a conversation.
 
-绑定存储在设备，设计上只需首次登记；主控重启保留绑定已验证，手机跨重启重连仍待单独验收。窗口过期时在Indicator重新开启并使用新码。当前固件按钮为“显示六位配对码”，PIN已放大。
+Binding is saved. During ordinary use, “bound; phone connects on demand” is a normal idle state, not an error. If a command cannot connect, try Reconnect phone (**keep binding**) before considering a full re-pair. Replace the binding only when needed, such as changing phones.
 
-一次仅支持一个BLE命令连接，调试App应先断开。“读取技能文件异常”先排查Skill安装/版本/有效入口，与输入蓝牙PIN是不同步骤。
+## Conversation and action examples
 
-## 可以怎么说
-
-| 话术 | 实现行为 | 验收 |
+| Intent | Example request | Behavior |
 | --- | --- | --- |
-| 读取工位状态 | 土壤ADC、空气温度/湿度 | 手机已通过 |
-| 看看环境光、PM2.5、VOC、水箱距离 | 按需读取新数据 | 采样通过；逐项语音待验收 |
-| 打开灯 / 关灯 | 主控灯光开关 | 手机待验收 |
-| 开始25分钟番茄钟 | 主控计时，Indicator共享进度 | 设备端通过；手机待验收 |
-| 暂停 / 继续 / 结束番茄钟 | 操作同一计时 | 手机待验收 |
-| 关闭场景自动打印 | 持久保存开关，继续聊天 | 接口和屏幕已有；手机待验收 |
-| 10点半提醒我点外卖 | 手机系统日程/提醒 | 建立与实际触发待验收 |
-| 帮植物浇水 | 平台0.4.0 Skill尚未开放启动命令；后续须更新技能 | 本机泵和水箱现已就绪，Indicator/HTTP已启用，手机端仍不启动泵 |
+| Just talk | “I've had too many meetings.” | A short, context-aware reply; no invented readings |
+| Read soil | “What is the soil moisture percentage?” | Report XIAO's calibrated percentage, not raw ADC |
+| Check the environment | “How is my desk garden doing?” | Read valid soil and environmental values |
+| Light | “Turn on the light.” | Request white fill light; confirm from the business result |
+| Focus | “Start a 25-minute focus session.” | Start the shared XIAO timer; screen displays the same session |
+| Timer control | “Pause it.” / “Resume.” / “How long is left?” | Act on the visible session context |
+| Ticket | “Print a little break ticket for me.” | Create a request ID and keep the ticket data stable |
+| Automatic scenes | “Turn automatic scene printing off.” | Persist the preference on XIAO |
 
-土壤ADC不是百分比，光照ADC不是lux，VOC不是CO₂，距离不是余水毫升；未知明确说未知，游戏生命条不是实测健康。
+English phrasing here explains the interaction; it is not a claim that every phrase or phone-language setting has passed field testing. The shipped Skill instructions are currently Chinese. [Skill setup](/docs/projects/2026/roboplanter/honor-platform) explains configuration and testing.
 
-## 五种自动场景日签
+## Scene tickets
 
-用户已选择命中场景后自动打印，默认开；可在同一设置页或语音中关闭。
+The implemented scene vocabulary covers check-in, lunch, meetings, breaks and low energy. When automatic printing is enabled, scene matches can request a ticket; when disabled, ordinary conversation continues. Cooldowns and request deduplication reduce accidental repeats. A mention of work stress does not justify a health diagnosis.
 
-| 表达 | 场景 | 短句示例 |
-| --- | --- | --- |
-| 早上好，上班打卡 | checkin | 今天慢慢来也行 |
-| 今天吃什么外卖 | lunch | 先吃饭，再拯救世界 |
-| 今天开了很多会 | meetings | 会议结束，脑袋下班 |
-| 心累，想摸会鱼 | rest | 休息一下也算进度 |
-| 今天不想上班 | lowbattery | 低电量也值得被照顾 |
+The ticket combines plant state, handwritten to-dos and a card from all 78 tarot cards, with upright/reversed orientation. The selection is frozen for the request so the preview and printout agree. Tarot is entertainment and a reflection prompt.
 
-每轮最多一张，同场景五分钟内最多一次。“别打印这次”覆盖当前触发；“以后别自动打印”保存关闭偏好；明确“打印一张”可手动打印。引用、否定、复述和“谢谢”不再出纸。
+## What has actually been tested?
 
-小票含Logo、场景短句、真实有效状态快照、三行可勾选手写待办、**完整78张牌随机一张及正逆位**。屏幕预览打开时抽一次并固定；语音场景在命令被接受后生成一次，不声称已经预览其牌面。塔罗为娱乐提示，不是事实预测。
+The phone has returned soil/temperature/humidity, and subsequently a calibrated soil percentage close to the screen. Reconnection while preserving the bond has passed. The Indicator-to-XIAO-to-BLE-printer loop has passed, including proportions and cutting. The complete phone scene-printing/focus-timer matrix still needs separate checks. Voice-started watering is not exposed by this Skill.
 
-设备端会议幸存签、Indicator预览与纸面一致已验收，手机自动触发待验收。超时只查原ID，不自动重印或重新抽牌。详见[工位日签](/docs/projects/2026/roboplanter/daily-ticket)。
+If “hello” itself cannot open the Skill, check installation/publication state before deleting Bluetooth bonds. If chat works but a hardware request fails, inspect the connection stage and action result. See [troubleshooting](/docs/projects/2026/roboplanter/troubleshooting).
 
-## 番茄钟与声音
-
-共享计时由XIAO负责，1–120分钟，默认25分钟。手机断开不取消计时；主控断电清零。Indicator同步状态，不打断正在进行的设置和确认。
-
-D1内置 **RP2040 GPIO19无源蜂鸣器**，不是语音喇叭。180ms短音协议已部署，默认关闭，可在番茄钟页开启并保存；听音待确认。YOYO语音从手机输出。
-
-系统提醒与番茄钟不同。日期、时区或“今天10:30已经过去”需澄清；只有明确“每天/工作日”才建重复提醒。工具确认前不宣称设置成功；提醒不等于自动打开AI、下单或打印。
-
-## 对话节奏
-
-小芽默认一至两句接住当下处境，再按需执行。“会议开麻了”可以说“今天是会议在上班，你在陪跑。”；“别建议，就想吐槽”就继续听，不强塞任务。只读查询或单独设备控制不会附送小票。回复以业务结果为准，不把工具已发送当成已出纸。
-
-[Skill安装](/docs/projects/2026/roboplanter/honor-platform) · [BLE协议](/docs/projects/2026/roboplanter/ble-integration) · [最新接线](/docs/projects/2026/roboplanter/hardware-wiring) · [功能进度](/docs/projects/2026/roboplanter/roadmap-evidence)

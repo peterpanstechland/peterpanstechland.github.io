@@ -1,5 +1,7 @@
 # RoboPlanter 设备通信协议
 
+当前三端接入以[Skill 与三端工程 API](handbook/system-api.md)为入口：本地 Skill 1.0.3、加密绑定 BLE、Indicator 局域网 HTTP、XIAO 直连 BLE 打印机。1.0.3补充带单位的校准土壤回包、逐段连接诊断与保留绑定重连指引，平台安装版本须独立核对。本文后半保留早期串口打印与单次读取接口的兼容记录；它们不是当前 Skill 的回退链路。
+
 ## 两板连接
 
 首版由 XIAO 建立 2.4 GHz Wi-Fi 热点，SenseCAP Indicator 连接该热点。XIAO 默认地址为 `192.168.4.1`；两块板分别供电，不连接 TX/RX、I²C 或 USB 数据线。YOYO 独立 Skill 的目标路径是手机官方 BLE 工具直连 XIAO；Indicator 使用 HTTP。两种入口最终调用同一个本地设备控制逻辑。
@@ -10,7 +12,7 @@
 
 ## YOYO 调用入口
 
-主交互路径为 **YOYO 独立 Skill → 官方 `ble_send_command` → XIAO BLE**；当前0.4.0使用SC+MITM加密绑定和V协议，Skill正文不含HTTP令牌。手机实时土壤、温度和湿度查询已验证。旧0.2.x单次读取接口仅保留作历史说明；当前能力与真机边界见[YOYO日常交互](handbook/yoyo-companion.md)。
+主交互路径为 **YOYO 独立 Skill → 官方 `ble_send_command` → XIAO BLE**；当前源码1.0.1使用SC+MITM加密绑定和V协议，Skill正文不含HTTP令牌。手机实时土壤、温度和湿度查询已有验收记录；1.0.1改用校准土壤百分比，手机最终复验与平台安装版本须单独核对。旧0.2.x单次读取接口仅保留作历史说明；当前能力与真机边界见[YOYO日常交互](handbook/yoyo-companion.md)。
 
 Indicator 独立使用下述 HTTP 协议。已有 [MCP 桥接](../integrations/mcp/README.md) 和 [云 MCP/MQTT 网关](../integrations/cloud/README.md) 保留为辅助接入，均不是独立 Skill 主线的前置条件；A2A 不需要。MCP 的六个工具将请求映射到同一 HTTP 接口，服务端从环境读取固定地址与令牌。2026-10-26 已经通过电脑上的只读网关，实测公网 MCP → MQTT → XIAO → Indicator 土壤查询；电脑或网关停止时链路不可用，尚非持续遥测入库。云端所有写操作（包括停泵）仍禁用。详情见 [YOYO 接入说明](../integrations/yoyo/README.md)。
 
@@ -30,7 +32,8 @@ Indicator 独立使用下述 HTTP 协议。已有 [MCP 桥接](../integrations/m
 | `ambient_light.enabled`、`raw`、`valid` | 可选 Grove Light v1.2 的环境光 ADC，0–4095、越亮越大；不是lux，与UV和灯带控制分别表示 |
 | `environment.temperature_c`、`humidity_pct`、`valid` | 可选 DHT20 / SHT31 的温湿度和有效性 |
 | `pump.enabled`、`on`、`remaining_ms` | 泵功能是否启用、当前状态和剩余时间 |
-| `light.enabled`、`on`、`effect` | 灯带功能、目标开关及模式；关灯时模式为 `solid` |
+| `light.enabled`、`on`、`effect` | 灯带功能、补光/手动灯效开关及模式；`solid`开启为白光，关闭时可恢复独立在线状态灯 |
+| `light.display_mode`、`pixel_count`、`brightness_limit`、`status_enabled` | 实际显示用途：fill / effect / status_online / status_waiting / off；灯珠数量、0–255亮度上限及状态灯开关 |
 | `auto_light` | 自动开关配置、NVS可写状态、手动暂停与环境光过期标记，见下文 |
 | `printer.enabled`、`status` | 打印功能与软件发送状态：disabled / idle / queued / bytes_sent / recovery_required |
 | `printer.text_format`、`paper_width_dots`、`autocut`、`feedback` | 新固件为 utf8-raster、384、切刀配置布尔值、unavailable；旧固件可能缺省 |
@@ -42,6 +45,12 @@ Indicator 独立使用下述 HTTP 协议。已有 [MCP 桥接](../integrations/m
 ### 传感器校准
 
 `GET /api/v1/state` 额外返回 `calibration`：`schema:1`、`revision`、`writable`、`error`，以及 `dry`、`wet`、`full_mm`、`empty_mm`、`stop_mm`。未设参考值为 `-1`。它与 `soil.calibrated` / `water_tank.calibrated` 一同供客户端显示；不能仅因收到数值便认定已经标定。
+
+`water_tank` 的诊断字段：`signal_gpio` 为固件使用的信号 GPIO；`echo_us` 为最近测得的高电平脉宽（微秒，0 表示等待脉冲某一阶段超时）；`signal_high` 为测量结束后 SIG 的电平快照；`sample_age_ms` 为这份采样的年龄。首次采样前，脉宽、电平和采样年龄均为 `null`。`error` 可能为 `disabled`、`not_sampled`、`stale`、`echo_timeout`、`signal_high_after_timeout`、`out_of_range`，有效距离时为空字符串。超时后电平高不等于已经证明短路，低也不能单独证明传感器断开；这些字段只帮助区分采样状态。超过 3 秒的旧诊断不可当作当前回波，是否可用仍以 `valid` 为准，水泵保护不依赖诊断字段放行。
+
+使用预先准备的边沿采集时，`capture:"gpio_edges"`，`edge_count` 为本次窗口记录的边沿数，`capture_overflow` 为记录溢出标记。只有完整的升沿和降沿才能形成 `echo_us`，溢出或缺边沿不能提供有效距离。旧诊断版本可能没有这三个字段。
+
+触发电平自检版本还返回 `trigger_low_ok` / `trigger_high_ok`：分别在驱动低电平和 12 µs 高电平期间读取 GPIO，检查是否与输出要求一致。采样有效期内出现不一致时，`error` 为 `trigger_level_mismatch`，本次距离无效。`irq_edges` 是本轮触发至采集结束期间进入 GPIO 中断的总次数，可能包含主控自身的触发边沿，不能当成传感器回波数。这些字段需结合 `enabled`、`sample_age_ms` 和 `error` 阅读；未开始采样时的默认 false / 0 不代表硬件故障。电平不一致也不能单独认定主控损坏，需断开外部信号线做空载对照。
 
 `POST /api/v1/calibration` 使用相同 `X-Device-Token` 鉴权和JSON类型，请求体不超过512字节。以下仅为格式示例，勿将示例数字写入实际设备：
 
@@ -122,7 +131,7 @@ python tools/device_cli.py print 'Hello planter'
 
 ## BLE
 
-当前YOYO 0.4.0开启ROBO_ENABLE_BONDED_YOYO后，使用加密配对的V协议，不携带HTTP令牌。完整新查询、共享计时、场景打印及结果解释见[BLE v2教程](handbook/ble-integration.md)。以下token与单次读取格式是未启用绑定模式时的历史调试接口，不是当前Skill回退方案。
+当前YOYO 1.0.1源码开启ROBO_ENABLE_BONDED_YOYO后，使用加密配对的V协议，不携带HTTP令牌。完整新查询、共享计时、场景打印及结果解释见[三端工程API](handbook/system-api.md)与[BLE v2教程](handbook/ble-integration.md)。以下token与单次读取格式是未启用绑定模式时的历史调试接口，不是当前Skill回退方案。
 
 保留附件的服务 UUID `a2f39c10-7e4b-4d21-8a61-0f3bc9d15001`，特征 UUID `a2f39c11-7e4b-4d21-8a61-0f3bc9d15001`。具体短文本格式、长度和回包规则见 [XIAO 固件说明](../firmware/xiao/README.md#ble-protocol-version-1)。BLE 写确认与设备业务回包分开处理；YOYO 查询需启用等待响应。
 

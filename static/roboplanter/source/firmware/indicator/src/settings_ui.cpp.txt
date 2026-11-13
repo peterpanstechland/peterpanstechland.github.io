@@ -1,6 +1,8 @@
 #include "settings_ui.h"
 #include "device_settings.h"
 #include "planter_presentation.h"
+#include "connection_presentation.h"
+#include "network_setup.h"
 #include "indicator_board.h"
 #include "ui_text.h"
 #include "ui_theme.h"
@@ -12,11 +14,15 @@ namespace {
 using device_settings::Language;
 using device_settings::WifiError;
 using device_settings::WifiPhase;
-enum class Page : uint8_t { Menu, Wifi, Password, About, Planter, Yoyo, Calibration, Soil, Tank, ResetCalibration, AutoLight };
+enum class Page : uint8_t { Menu, Wifi, Password, About, Planter, Yoyo, Calibration, Soil, Tank, ResetCalibration, AutoLight, RepairYoyo, Network, NetworkProgress };
+bool setupBoth=false;
 struct Rect { int16_t x, y, w, h; };
+constexpr Rect kSetupBoth{24,230,432,60},kScreenWifi{24,310,432,60};
 constexpr Rect kChinese{24, 117, 208, 48}, kEnglish{248, 117, 208, 48};
 constexpr Rect kWifi{16, 181, 216, 76}, kLightSettings{248,181,216,76}, kPlanter{16, 394, 216, 54}, kAbout{248, 394, 216, 54};
 constexpr Rect kCompanion{24,332,208,60}, kCalibration{248,332,208,60}, kPairPhone{24,174,432,54}, kAutoPrint{24,316,432,54};
+constexpr Rect kRepairConfirm{24,390,208,64},kRepairCancel{248,390,208,64};
+constexpr Rect kRepairLink{24,386,208,48},kYoyoCheck{248,386,208,48};
 constexpr Rect kPairedNetwork{24, 411, 208, 52}, kNetworkSettings{248, 411, 208, 52};
 constexpr Rect kMinus{24, 321, 56, 56}, kSlider{96, 321, 288, 56}, kPlus{400, 321, 56, 56};
 constexpr Rect kRefresh{16, 422, 100, 48}, kPrevious{124, 422, 64, 48};
@@ -181,7 +187,7 @@ void drawMenu(const ui_theme::Theme &t) {
 void drawWifi(const ui_theme::Theme &t) {
   const auto state = device_settings::wifiState();
   syncList(state);
-  text(24, 82, phaseText(state), t.ink, 24);
+  text(24, 82, setupBoth?tr("选择两台设备使用的网络","Choose Wi-Fi for both devices"):phaseText(state), t.ink, 24);
   const char *ssid = state.phase == WifiPhase::Connected ? state.connectedSsid : state.targetSsid;
   text(24, 116, ssid[0] ? ssid : tr("仅支持 2.4 GHz 网络", "2.4 GHz networks only"), t.muted, 16);
   if (state.error != WifiError::None) text(24, 138, errorText(state.error), t.accent, 16);
@@ -203,7 +209,7 @@ void drawWifi(const ui_theme::Theme &t) {
   button(kRefresh, tr("刷新", "Refresh"), t, false, state.ready && !state.scanning, 16);
   button(kPrevious, "<", t, false, networkPage > 0 && !state.scanning);
   button(kNext, ">", t, false, listCount > 5 && networkPage == 0 && !state.scanning);
-  button(kDefault, tr("恢复默认连接", "Restore default"), t, false, state.ready, 16);
+  button(kDefault, tr("连接花盆网络", "Planter network"), t, false, state.ready, 16);
 }
 void drawPassword(const ui_theme::Theme &t) {
   text(24, 82, selectedSsid, t.ink, 24);
@@ -253,39 +259,140 @@ void drawPlanter(const ui_theme::Theme &t, uint32_t now) {
   const auto state = planter::snapshot();
   const bool english = device_settings::getLanguage() == Language::English;
   const auto status = endpoint.configured ? planter_presentation::link(state, wifi, now) : planter_presentation::Link::Configuration;
-  text(24, 82, planter_presentation::linkText(status, english), t.ink, 24);
-  text(24, 122, tr("配对网络", "Paired network"), t.muted, 16);
-  text(24, 145, endpoint.ssid[0] ? endpoint.ssid : "--", t.ink, 24);
-  text(24, 184, tr("当前网络", "Current network"), t.muted, 16);
-  text(24, 207, wifi.connectedSsid[0] ? wifi.connectedSsid : tr("未连接", "Not connected"), t.ink, 24);
-  text(24, 246, tr("花盆地址", "Planter address"), t.muted, 16);
-  text(24, 269, endpoint.address[0] ? endpoint.address : "--", t.ink, 16);
-  char detail[64];
-  snprintf(detail, sizeof(detail), "HTTP %d", static_cast<int>(state.httpStatus));
-  text(24, 302, state.httpStatus ? detail : tr("尚未收到有效响应", "No verified response yet"), t.muted, 16);
+  auto &g=indicator::display();
+  const bool live=planter::fresh(state,now);
+  const bool wifiOk=wifi.phase==WifiPhase::Connected && wifi.planterNetwork;
+  const auto phone=connection_ui::phonePhase(state,now);
+  char detail[112];
+  auto row=[&](int y,const char* label,const char* value,const char* note,bool good) {
+    g.fillRoundRect(24,y,432,76,9,t.surface);
+    g.fillCircle(40,y+17,4,good?t.accent:t.muted);
+    text(52,y+7,label,t.muted,16,392);
+    text(36,y+28,value,t.ink,24,408);
+    text(36,y+55,note,t.muted,16,408);
+  };
+  const char* network=wifi.connectedSsid[0]?wifi.connectedSsid:wifi.targetSsid;
+  if(wifi.phase==WifiPhase::Connecting)
+    snprintf(detail,sizeof(detail),tr("第 %u 次尝试 · %lu 秒 / 20 秒","Attempt %u · %lu / 20 seconds"),wifi.attempt,static_cast<unsigned long>((now-wifi.attemptStartedMs)/1000));
+  else if(wifi.retryAtMs && int32_t(wifi.retryAtMs-now)>0)
+    snprintf(detail,sizeof(detail),tr("%s · %lu 秒后自动重试","%s · retry in %lus"),errorText(wifi.error),static_cast<unsigned long>((wifi.retryAtMs-now+999)/1000));
+  else snprintf(detail,sizeof(detail),"%s",wifiOk?(wifi.saved?tr("网络已保存，断电后自动连接","Saved network; reconnects after power-on"):tr("已联网，但网络设置未保存","Connected; Wi-Fi settings not saved")):
+    wifi.phase==WifiPhase::Connected?tr("请在网络设置连接花盆网络","Select the planter network in Wi-Fi settings"):errorText(wifi.error));
+  row(82,"01  Indicator > Wi-Fi",network[0]?network:phaseText(wifi),detail,wifiOk);
+  if(live)snprintf(detail,sizeof(detail),tr("%lu 秒前更新 · HTTP %d","Updated %lus ago · HTTP %d"),static_cast<unsigned long>((now-state.receivedMs)/1000),state.httpStatus);
+  else if(status==planter_presentation::Link::Authentication)snprintf(detail,sizeof(detail),"%s",tr("屏幕与主控密钥不一致，重配手机无效","Screen / XIAO token mismatch; check config"));
+  else if(status==planter_presentation::Link::WrongNetwork)snprintf(detail,sizeof(detail),"%s: %s",tr("目标网络","Target Wi-Fi"),endpoint.ssid);
+  else snprintf(detail,sizeof(detail),"%s%s",state.checking?tr("检查中 · ","Checking · "):"",endpoint.address[0]?endpoint.address:"--");
+  row(164,"02  Indicator > XIAO / HTTP",planter_presentation::linkText(status,english),detail,live);
+  row(246,"03  Robot Phone > XIAO / BLE",connection_ui::title(phone,english),
+    live&&state.yoyoPaired?tr("无需常连；说“读取工位状态”验证","On demand: say Read desk status to verify"):
+    tr("手机连主控；屏幕只负责显示配对码","Phone pairs with XIAO; screen shows its code"),live&&state.yoyoPaired);
   button(kCompanion, tr("YOYO 与场景小票", "YOYO / receipts"), t, false, true, 16);
   button(kCalibration, tr("传感器校准", "Sensor calibration"), t, false, true, 16);
-  button(kPairedNetwork, tr("连接配对网络", "Use paired Wi-Fi"), t, false, wifi.ready, 16);
+  button(kPairedNetwork,wifiOk?(state.checking?tr("正在检查","Checking"):tr("立即检查链路","Check link now")):
+    wifi.phase==WifiPhase::Connected?tr("连接花盆网络","Use planter Wi-Fi"):tr("重新连接 Wi-Fi","Reconnect Wi-Fi"),t,false,
+    wifi.ready && wifi.phase!=WifiPhase::Connecting && !wifi.scanning && !state.checking && !state.commandBlocked,16);
   button(kNetworkSettings, tr("无线网络设置", "Wi-Fi settings"), t, false, true, 16);
+}
+void drawNetwork(const ui_theme::Theme& t,uint32_t now) {
+  text(24,90,tr("两台设备，一次配网","One setup for both devices"),t.ink,24);
+  text(24,140,tr("选择网络，输入一次密码。","Choose Wi-Fi and enter its password."),t.muted,16);
+  text(24,173,tr("主控与屏幕验证成功后分别保存。","XIAO and screen save after connecting."),t.muted,16);
+  button(kSetupBoth,tr("选择 Wi-Fi，配置两台","Set up both devices"),t,true,network_setup::supported(),24);
+  button(kScreenWifi,tr("仅设置屏幕 Wi-Fi","Screen Wi-Fi only"),t,false,true,24);
+  text(24,407,tr("断网时，主控约30秒后开启恢复热点。","Offline XIAO opens recovery Wi-Fi after 30s."),t.muted,16);
+  text(24,441,tr("手机蓝牙绑定和标定继续保留。","Phone bond and calibration are kept."),t.muted,16);
+}
+void drawNetworkProgress(const ui_theme::Theme& t,uint32_t now) {
+  using network_setup::Phase;const auto s=network_setup::snapshot();
+  const char* zh="等待操作",*en="Waiting";
+  switch(s.phase) {
+    case Phase::Opening:zh="1 / 5  开启主控配网";en="1 / 5  Opening XIAO setup";break;
+    case Phase::JoiningSetup:zh="2 / 5  连接主控恢复热点";en="2 / 5  Joining recovery Wi-Fi";break;
+    case Phase::Sending:zh="3 / 5  发送网络配置";en="3 / 5  Sending Wi-Fi settings";break;
+    case Phase::WaitingXiao:zh="3 / 5  主控试连新网络";en="3 / 5  XIAO connecting";break;
+    case Phase::JoiningNetwork:zh="4 / 5  屏幕连接新网络";en="4 / 5  Screen connecting";break;
+    case Phase::Verifying:zh="5 / 5  验证两板通信";en="5 / 5  Verifying device link";break;
+    case Phase::Done:zh="配网完成，两台设备已保存";en="Both devices connected and saved";break;
+    case Phase::Failed:case Phase::Unknown:zh="配网未完成，请检查后重试";en="Setup incomplete; check and retry";break;
+    default:break;
+  }
+  text(24,96,tr(zh,en),t.ink,24);
+  if(s.phase==Phase::Done) {
+    text(24,155,tr("主控和屏幕已经互相确认。","XIAO and screen have verified the link."),t.muted,16);
+    text(24,190,tr("以后上电会读取保存的网络。","Saved Wi-Fi is loaded on power-on."),t.muted,16);
+    text(24,248,tr("可以返回查看实时数据","View live data in the connection page"),t.ink,24);
+  } else {
+    text(24,155,tr("请保持两台设备供电。","Keep both devices powered."),t.muted,16);
+    text(24,190,tr("换网过程中暂时断开属于正常。","A brief disconnect during setup is normal."),t.muted,16);
+    char elapsed[80];snprintf(elapsed,sizeof(elapsed),tr("本阶段已等待 %lu 秒","This step: %lu seconds"),static_cast<unsigned long>((now-s.startedMs)/1000));
+    if(network_setup::busy(s.phase))text(24,248,elapsed,t.ink,24);
+  }
+  if(s.error[0]) {
+    const char* reason=!strcmp(s.error,"wifi_connection_failed")?tr("主控未连上，请核对网络名称与密码","XIAO could not join; check Wi-Fi/password"):
+      !strcmp(s.error,"setup_timeout")?tr("连接超时，请检查主控供电及热点","Timed out; check XIAO power and setup Wi-Fi"):
+      !strcmp(s.error,"device_authentication_failed")?tr("两板鉴权不一致，请检查配对配置","Device authentication failed; check config"):
+      !strcmp(s.error,"storage_failed")?tr("主控保存失败，原网络配置已保留","XIAO could not save; previous Wi-Fi kept"):
+      !strcmp(s.error,"xiao_rejected_settings")?tr("主控拒绝配置，请等待设备空闲再试","XIAO rejected setup; wait until idle"):
+      tr("连接未完成，请返回检查链路再试","Setup incomplete; check the link and retry");
+    text(24,270,reason,t.muted,16);
+    text(24,313,s.error,t.muted,16);
+  }
+  button(kRepairConfirm,tr("查看连接","View connection"),t,false,true,24);
+  button(kRepairCancel,tr("重新配网","Try setup again"),t,false,!network_setup::busy(s.phase),24);
 }
 void drawYoyo(const ui_theme::Theme &t,uint32_t now) {
   const auto state=planter::snapshot();
-  const bool ready=planter::fresh(state,now) && !state.commandBlocked;
-  text(24,90,state.yoyoConnected?tr("手机已安全连接","Phone securely connected"):
-    state.yoyoPaired?tr("已配对，等待手机连接","Paired. Waiting for phone"):
-    tr("首次连接需要手机配对","Pair your phone on first use"),t.ink,24);
-  text(24,130,state.yoyoPaired?tr("回到 YOYO 即可读取工位状态","Return to YOYO to read desk status"):
-    state.yoyoPairing?tr("在手机输入下方六位码","Enter the six digits below on your phone"):
-    tr("先点下方按钮，再连接手机蓝牙","Tap below, then connect in phone Bluetooth"),t.muted,16);
-  button(kPairPhone,state.yoyoPairing?tr("配对窗口已开启","Pairing window open"):state.yoyoPaired?tr("手机已配对","Phone paired"):tr("显示六位配对码","Show pairing code"),t,false,
-    ready && state.yoyoEnabled && !state.yoyoPaired && !state.yoyoPairing,24);
-  if(state.yoyoPairing && state.yoyoPin>=100000 && state.yoyoPin<=999999) {
+  const bool live=planter::fresh(state,now),ready=live && !state.commandBlocked;
+  const bool english=device_settings::getLanguage()==Language::English;
+  const auto phase=connection_ui::phonePhase(state,now);
+  text(24,90,connection_ui::title(phase,english),t.ink,24);
+  text(24,130,connection_ui::hint(phase,english),t.muted,16);
+  button(kPairPhone,state.commandBlocked?tr("正在提交，请稍候","Request pending"):
+    state.yoyoRepairing||state.yoyoReconnecting?tr("正在处理连接","Working on connection"):
+    state.yoyoPaired?tr("重连手机（保留绑定）","Reconnect; keep bond"):
+    connection_ui::secondsLeft(state,now)?tr("配对窗口已开启","Pairing window open"):tr("显示六位配对码","Show pairing code"),t,false,
+    ready && state.yoyoEnabled && !state.yoyoRepairing && !state.yoyoReconnecting &&
+    (state.yoyoPaired?state.yoyoReconnectSupported:!state.yoyoLinkConnected&&!connection_ui::secondsLeft(state,now)),24);
+  if(connection_ui::showPin(state,now)) {
     char pin[24];snprintf(pin,sizeof(pin),"PIN  %06lu",static_cast<unsigned long>(state.yoyoPin));text(80,240,pin,t.accent,48);
-  } else text(24,253,state.yoyoPaired?tr("下次连接无需重新输入配对码","No new code needed for later connections"):
-    tr("六位码在此显示，两分钟有效","Six digits appear here, valid for two minutes"),t.muted,16);
+    char countdown[64];snprintf(countdown,sizeof(countdown),tr("剩余 %lu 秒 · 仅在手机系统蓝牙输入","%lus left · enter in phone Bluetooth"),static_cast<unsigned long>(connection_ui::secondsLeft(state,now)));
+    text(24,292,countdown,t.muted,16);
+  } else {
+    text(24,244,!live?tr("主控离线，不显示旧码或旧连接状态","XIAO offline; old code is hidden"):
+      state.yoyoNotifications?tr("手机已订阅回复通道","Phone subscribed to replies"):
+      state.yoyoConnected?tr("蓝牙已加密，等待工具订阅回复","Encrypted link; waiting for tool subscription"):
+      state.yoyoPaired?tr("已保存绑定，无需再次输入配对码","Bond saved; no code needed on reconnect"):
+      tr("六位码在此显示，两分钟有效","Code appears here for two minutes"),t.muted,16);
+    char detail[112];
+    if(live && state.yoyoToolSeen)snprintf(detail,sizeof(detail),tr("最近请求 %lu 秒前 · 本次连接 %lu 条","Last request %lus ago · session count %lu"),
+      static_cast<unsigned long>((uint64_t(state.yoyoToolAgeMs)+now-state.receivedMs)/1000),static_cast<unsigned long>(state.yoyoToolCount));
+    else snprintf(detail,sizeof(detail),"%s",tr("说“你好”不会验证硬件连接","Saying hello does not test hardware"));
+    if(live && phase==connection_ui::PhonePhase::Failed)snprintf(detail,sizeof(detail),"%s",connection_ui::failureHint(state,english));
+    if(live && !strcmp(state.yoyoStage,"repair_restart_required"))snprintf(detail,sizeof(detail),"%s",tr("修复超时，请重启主控后检查","Repair timed out; restart XIAO, then check"));
+    if(live && (!strcmp(state.commandStatus,"failed")||!strcmp(state.commandStatus,"rejected")||state.uncertain))
+      snprintf(detail,sizeof(detail),"%s",state.uncertain?tr("请求结果未知，先检查，不自动重发","Outcome unknown; check before retry"):state.commandError);
+    text(24,278,detail,t.muted,16);
+  }
   button(kAutoPrint,state.autoPrint?tr("场景自动打印：开","Scene auto-print: ON"):tr("场景自动打印：关","Scene auto-print: OFF"),t,state.autoPrint,ready&&state.autoPrintKnown,24);
-  text(24,392,tr("同一场景五分钟内仅打印一次","Same scene: at most once per five minutes"),t.muted,16);
-  text(24,423,tr("关闭后仍可主动要求打印","Explicit print requests still work when off"),t.muted,16);
+  button(kRepairLink,tr("重新绑定手机","Rebind phone"),t,false,ready&&state.yoyoPaired&&state.yoyoRepairSupported&&!state.yoyoRepairing&&!state.yoyoReconnecting,16);
+  button(kYoyoCheck,tr("检查链路","Check link"),t,false,true,16);
+  text(24,447,tr("重连保留设置；重新绑定需确认","Reconnect keeps settings; rebind needs confirmation"),t.muted,16);
+}
+void drawRepairYoyo(const ui_theme::Theme &t,uint32_t now) {
+  const auto state=planter::snapshot();
+  text(24,94,tr("重新绑定这部手机","Pair this phone again"),t.ink,24);
+  text(24,145,tr("将清除花盆保存的旧手机绑定。","Remove the planter's old phone bond."),t.muted,16);
+  text(24,183,tr("请先在手机忽略 RoboPlanter，","Forget RoboPlanter on the phone,"),t.ink,16);
+  text(24,214,tr("并暂时关闭手机蓝牙。","then turn phone Bluetooth off."),t.ink,16);
+  text(24,258,tr("确认后显示新码，两分钟内完成配对。","Confirm for a new two-minute code."),t.muted,16);
+  text(24,290,tr("Wi-Fi、标定和打印机设置都会保留。","Wi-Fi, sensors and printer are kept."),t.muted,16);
+  const bool ready=planter::fresh(state,now) && !state.commandBlocked && state.yoyoEnabled && state.yoyoRepairSupported && state.yoyoPaired && !state.yoyoLinkConnected && !state.yoyoRepairing;
+  text(24,341,state.yoyoLinkConnected?tr("等待手机断开蓝牙连接","Waiting for phone to disconnect"):
+    ready?tr("已就绪，确认后可重新打开手机蓝牙","Ready. Turn Bluetooth on after confirming"):
+    tr("正在等待花盆状态","Waiting for planter status"),t.muted,16);
+  button(kRepairConfirm,tr("确认重新配对","Confirm repair"),t,true,ready,24);
+  button(kRepairCancel,tr("取消","Cancel"),t,false,true,24);
 }
 #include "calibration_ui.h"
 #include "auto_light_ui.h"
@@ -298,6 +405,7 @@ void brightness(uint8_t value) {
 
 bool isOpen() { return opened; }
 void open() { wipePassword(); opened = true; page = Page::Menu; settingsRejected = false; }
+void openConnection() { open(); page=Page::Planter; planter::requestRefresh(); }
 void close() { wipePassword(); calibrationCapture.cancel(); selectedSsid[0] = 0; opened = false; page = Page::Menu; }
 void back() {
   wipePassword();
@@ -307,15 +415,18 @@ void back() {
   else if (page == Page::Soil || page == Page::Tank) page = Page::Calibration;
   else if (page == Page::Calibration) page = Page::Planter;
   else if(page==Page::Yoyo)page=Page::Planter;
+  else if(page==Page::RepairYoyo)page=Page::Yoyo;
   else if (page == Page::Password) { selectedSsid[0] = 0; page = Page::Wifi; }
   else page = Page::Menu;
 }
 const char *title() {
   switch (page) {
     case Page::Wifi: return tr("无线网络", "Wi-Fi");
+    case Page::Network:case Page::NetworkProgress:return tr("设备配网","Device Wi-Fi setup");
     case Page::Password: return tr("连接网络", "Join network");
     case Page::About: return tr("关于设备", "About device");
     case Page::Yoyo: return tr("YOYO 伙伴", "YOYO companion");
+    case Page::RepairYoyo: return tr("修复手机配对", "Repair pairing");
     case Page::Planter: return tr("花盆连接", "Planter connection");
     case Page::Calibration: return tr("传感器校准", "Sensor calibration");
     case Page::Soil: return tr("土壤干湿校准", "Soil calibration");
@@ -332,10 +443,13 @@ void draw(uint32_t now, uint8_t themeId) {
   switch (page) {
     case Page::Menu: drawMenu(t); break;
     case Page::Wifi: drawWifi(t); break;
+    case Page::Network:drawNetwork(t,now);break;
+    case Page::NetworkProgress:drawNetworkProgress(t,now);break;
     case Page::Password: drawPassword(t); break;
     case Page::About: drawAbout(t); break;
     case Page::Planter: drawPlanter(t, now); break;
     case Page::Yoyo: drawYoyo(t,now);break;
+    case Page::RepairYoyo:drawRepairYoyo(t,now);break;
     case Page::Calibration: drawCalibrationMenu(t, now); break;
     case Page::Soil: case Page::Tank: drawCalibrationEditor(t, now); break;
     case Page::ResetCalibration: drawCalibrationReset(t); break;
@@ -345,30 +459,57 @@ void draw(uint32_t now, uint8_t themeId) {
 bool handle(ui::Gesture gesture, const ui::TouchGate &touch, uint32_t now) {
   if (!opened) return false;
   if (gesture != ui::Gesture::Tap) return true;
+  if(page==Page::Network) {
+    if(tapped(kSetupBoth,touch)&&network_setup::supported()){setupBoth=true;showWifi();}
+    else if(tapped(kScreenWifi,touch)){setupBoth=false;showWifi();}
+    return true;
+  }
+  if(page==Page::NetworkProgress) {
+    if(tapped(kRepairConfirm,touch))page=Page::Planter;
+    else if(tapped(kRepairCancel,touch)&&!network_setup::busy(network_setup::snapshot().phase))page=Page::Network;
+    return true;
+  }
   if(page==Page::AutoLight) { handleAutoLight(touch,now); return true; }
   if (handleCalibration(touch, now)) return true;
   if (page == Page::Menu) {
     if (tapped(kChinese, touch)) settingsRejected = !device_settings::setLanguage(Language::Chinese);
     else if (tapped(kEnglish, touch)) settingsRejected = !device_settings::setLanguage(Language::English);
-    else if (tapped(kWifi, touch)) showWifi();
+    else if (tapped(kWifi, touch)) {setupBoth=false;showWifi();}
     else if(tapped(kLightSettings,touch))openAutoLight();
     else if (tapped(kAbout, touch)) page = Page::About;
     else if (tapped(kPlanter, touch)) page = Page::Planter;
     else if (tapped(kMinus, touch)) brightness(indicator::brightness() > 10 ? indicator::brightness() - 5 : 5);
     else if (tapped(kPlus, touch)) brightness(indicator::brightness() < 95 ? indicator::brightness() + 5 : 100);
     else if (tapped(kSlider, touch)) brightness(static_cast<uint8_t>(5 + (touch.lastX() - 96) * 95 / 287));
+  } else if(page==Page::RepairYoyo) {
+    const auto state=planter::snapshot();
+    if(tapped(kRepairCancel,touch))page=Page::Yoyo;
+    else if(tapped(kRepairConfirm,touch) && planter::fresh(state,now) && !state.commandBlocked && state.yoyoEnabled && state.yoyoRepairSupported && state.yoyoPaired && !state.yoyoLinkConnected && !state.yoyoRepairing) {
+      if(planter::submit(planter::Action::RepairYoyo))page=Page::Yoyo;
+    }
   } else if(page==Page::Yoyo) {
     const auto state=planter::snapshot();
+    if(tapped(kYoyoCheck,touch)){page=Page::Planter;planter::requestRefresh();return true;}
     if(planter::fresh(state,now) && !state.commandBlocked) {
-      if(tapped(kPairPhone,touch) && state.yoyoEnabled && !state.yoyoPaired && !state.yoyoPairing)planter::submit(planter::Action::PairYoyo);
+      if(tapped(kRepairLink,touch) && state.yoyoPaired && state.yoyoRepairSupported && !state.yoyoRepairing && !state.yoyoReconnecting)page=Page::RepairYoyo;
+      else if(tapped(kPairPhone,touch) && state.yoyoEnabled && !state.yoyoRepairing && !state.yoyoReconnecting) {
+        if(state.yoyoPaired) {if(state.yoyoReconnectSupported)planter::submit(planter::Action::ReconnectYoyo);}
+        else if(!state.yoyoLinkConnected && !connection_ui::secondsLeft(state,now))planter::submit(planter::Action::PairYoyo);
+      }
       else if(tapped(kAutoPrint,touch) && state.autoPrintKnown)planter::submit(planter::Action::AutoPrint,!state.autoPrint);
     }
   } else if (page == Page::Planter) {
     if(tapped(kCompanion,touch))page=Page::Yoyo;
     else if(tapped(kCalibration,touch))page=Page::Calibration;
-    else if (tapped(kNetworkSettings, touch)) showWifi();
+    else if (tapped(kNetworkSettings, touch)) page=network_setup::busy(network_setup::snapshot().phase)?Page::NetworkProgress:Page::Network;
     else if (tapped(kPairedNetwork, touch) && device_settings::wifiState().ready) {
-      if (device_settings::restoreDefaultWifi()) showWifi();
+      const auto wifi=device_settings::wifiState();
+      const auto state=planter::snapshot();
+      if(!state.commandBlocked && !state.checking && !wifi.scanning && wifi.phase!=WifiPhase::Connecting) {
+        if(wifi.phase==WifiPhase::Connected && wifi.planterNetwork)planter::requestRefresh();
+        else if(wifi.phase==WifiPhase::Connected)device_settings::restoreDefaultWifi();
+        else device_settings::requestReconnect();
+      }
     }
   } else if (page == Page::Wifi) {
     const auto state = device_settings::wifiState();
@@ -387,8 +528,8 @@ bool handle(ui::Gesture gesture, const ui::TouchGate &touch, uint32_t now) {
     }
   } else if (page == Page::Password) {
     if (tapped(kModes[3], touch) && validPassword()) {
-      if (device_settings::requestConnect(selectedSsid, password)) {
-        wipePassword(); selectedSsid[0] = 0; page = Page::Wifi;
+      if (setupBoth?network_setup::start(selectedSsid,password):device_settings::requestConnect(selectedSsid, password)) {
+        wipePassword(); selectedSsid[0] = 0; page = setupBoth?Page::NetworkProgress:Page::Wifi;
       } else {
         joinError = device_settings::wifiState().error;
         if (joinError == WifiError::None) joinError = WifiError::ConnectionFailed;

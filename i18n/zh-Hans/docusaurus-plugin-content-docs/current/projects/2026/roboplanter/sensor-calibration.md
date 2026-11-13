@@ -50,4 +50,4 @@ hide_title: true
 
 校准记录包含版本、修订号和校验值，以单条NVS记录写入并读回。过期修订的写入被拒绝，损坏记录不参与百分比或水位保护。主控存储不可用时页面禁止保存。刷写整个Flash或主动擦除NVS会丢失校准，常规应用分区更新不会主动清除NVS。
 
-接口字段和请求格式见[设备协议](/roboplanter/source/docs/device-protocol.md.txt)。测试与实机状态见[验收记录](/docs/projects/2026/roboplanter/acceptance)。
+接口字段和请求格式见[设备协议](/roboplanter/source/docs/device-protocol.md.txt)。测试与实机状态见[验收记录](/zh-Hans/docs/projects/2026/roboplanter/acceptance)。

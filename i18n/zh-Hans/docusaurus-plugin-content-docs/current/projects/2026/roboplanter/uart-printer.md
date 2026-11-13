@@ -1,6 +1,6 @@
 ---
-title: "UART 小票打印机"
-description: "D8 接线、中英文点阵、可选切纸、屏幕配对与冷启动检查。"
+title: "小票打印机：BLE与历史UART"
+description: "当前XIAO直接BLE打印；历史UART接线、中英文点阵、自动切纸和屏幕预览。"
 sidebar_position: 12
 hide_title: true
 ---
@@ -30,6 +30,14 @@ hide_title: true
 SERVO4 必须没有水泵或舵机；J14 pin3 是 Motor5V，不接打印机电源。项目原先把 D8 预留给水泵，新方案将其分配给打印 TX，泵已另配SERVO1/GPIO42，编译检查禁止两者同脚；运行时仍不能同时泵水和打印。启动时 D8 保持 UART 空闲高电平，不能沿用旧水泵初始化将其拉低。供电电压与串口逻辑电平是两回事，必须确认打印机 RX 能识别主控的 3.3V 信号。
 
 GPIO44 保留硬件接收能力；当前代码尚未实现该型号的状态查询与解码，接线完成不代表已经能判断缺纸。GPIO44 仅作接收，不作打印发送。两个 I²C 插座和板载 IMU 均保持原连接。
+
+### 新版 EM5826H 接口说明（2026-11-03）
+
+本机配套的《EM5826H 嵌入式热敏打印模组 用户使用手册 DW_V1.0》正文第 9–10 页明确规定，TTL 四针依次为 **1 GND、2 RX、3 TX、4 RTS**。**第四针是打印机输出的流控信号，不是 VCC，不能沿用旧 EM5826 的电源脚示意。** 打印机仍由独立 DC 电源供电。
+
+手册规定 TTL 可使用 3.3–5V 逻辑，TX 和 RTS 在输出高电平时处于高阻态，需要外部上拉。连接 XIAO 时，上拉目标应为 3.3V。RTS 高表示忙、低表示可接收；它应接主机 CTS 或由软件正确读取，不能当作主机使能输入驱动。手册正文第 2 页写明默认 115200 波特率、默认开启 RTS 流控，而现有 UART 固件没有实现这一路硬件流控。没有串口回复时，需排查上拉、流控及接口选择，不能直接认定接口损坏。
+
+本次排查中，USB 中文与切纸成功，Raspberry Pi Debug Probe 在 115200/8N1 的回环收发逐字节一致，但打印机 TTL 尚未恢复。流控和上拉是新发现的待核对项，尚未证明它们就是不出纸的根因。
 
 厂家[中文 EM5826H 产品页](https://www.donnwei.com/?page_id=24893&post_type=products)也明确写明“58mm热敏带切刀”。产品资料列出 ESC/POS、384 点宽度及默认 9600 波特；此前英文出纸测试使用 115200 波特；接入时以打印机自检页的设置为准。
 
@@ -89,8 +97,60 @@ python tools/pair_indicator.py --url http://<XIAO当前IP> --device-id <实际de
 
 ## 工位日签
 
-新固件声明 `printer.daily_layout:"garden-daily-v2"` 后，Indicator 的打印预览会切换为 Logo、植物快照、三行待办、78 张牌随机正逆位塔罗的完整日签。左右滑动查看全部内容，确认只提交一次；详见 [工位日签](/docs/projects/2026/roboplanter/daily-ticket)。旧固件保留短文字便签。
+新固件声明 `printer.daily_layout:"garden-daily-v2"` 后，Indicator 的打印预览会切换为 Logo、植物快照、三行待办、78 张牌随机正逆位塔罗的完整日签。左右滑动查看全部内容，确认只提交一次；详见 [工位日签](/zh-Hans/docs/projects/2026/roboplanter/daily-ticket)。旧固件保留短文字便签。
+
+## BLE 蓝牙应急打印
+
+上述新版手册正文第 4 页规定：开机后双击走纸键开启蓝牙；再双击或重启会关闭蓝牙。默认关闭，同一时间只使用一个通信接口。蓝牙测试时保留独立 DC 供电，断开打印机 USB 和 TTL 信号；其他手机或软件应断开与打印机的连接。
+
+2026-11-03 已实测发现本机 `EM5826H_1C0E` 的 BLE 服务 `18F0`、写特征 `2AF1`（完整 UUID 采用蓝牙标准后缀 `-0000-1000-8000-00805f9b34fb`）。协商 MTU 为 240。不要按“第一个可写特征”发送，设备名称特征同样可写。
+
+最初使用 128 字节带响应写入、每包另等 25ms，短中文票和切纸正常，但 73,832 字节完整日签发送约 49.84 秒，用户发现部分文字被压扁，因此这组参数没有通过长票验收。工具现默认使用有节奏的无响应写入，每包最多 224 字节（不超过实际 MTU 和特征上限），速率上限 9,600 字节/秒，仍保持每条光栅指令 128 行。24,616 字节的方框、圆和重复中文测试发送约 3.59 秒，用户确认比例、内容和切纸正常；同一份 73,832 字节完整日签随后已在 8.70 秒内发送完毕，2026-11-03 用户确认 Logo、文字和各段内容完整、比例正常，且已自动切纸，快速 BLE 模式通过本机完整长票验收。上述时间含发送后 1 秒等待，不含发现和连接时间，也不代表机械打印完成时间。
+
+`--rate` 可调整发送速率，范围为 256–11,520 字节/秒。上限参考本机 115200/8N1 的串口设置，不能据此认定其 BLE 内部缓存容量。`--transfer acknowledged` 保留旧诊断模式；不应把该模式的短票成功当成长票质量保证。
+
+电脑应急工具 `tools/ble_printer.py` 要求明确指定打印机名称。它只接受本项目 384 点宽、128 行分块、完整走纸与切纸结尾的 ESC/POS 点阵票据；先保存任务编号，再发送数据。出错时记录未知结果，不自动重发。同一编号不能再次提交。
+
+```powershell
+python -m pip install -r tools/requirements-ble-printer.txt
+python tools/ble_printer.py inspect --name EM5826H_1C0E
+python tools/ble_printer.py print --name EM5826H_1C0E --file build/receipt.bin --job-id filming-001
+```
+
+任务日志保存在 Git 忽略的 `build/ble-printer/`。字节发送完成仍需人工确认出纸与切纸。确认上一任务结果后，新的拍摄打印使用新的任务编号。
+
+首次 `inspect` 输出设备地址后，可在后续 `print` 命令添加 `--address` 并填该地址：名称与地址必须同时匹配，工具发现目标后立即连接，最多等待广播 30 秒。无需每次打印前先执行 `inspect`。本机实测出现过断开后暂时搜不到、或 GATT 服务不可达的情况；确认无其他客户端占用后，可只重启打印机并重新双击开启蓝牙。该问题发生在发送之前时不会预留打印任务；若已有任务日志，则先核对结果，不能把重新连接当作重印许可。
+
+`tools/encode_daily_receipt.cpp` 使用固件同一套日签渲染器，可把已经冻结的日签 JSON 转成上述 `.bin`。输入字段与设备 `daily` 对象相同：`card`（0–77）、`reversed`、`english`、`species`、`soil`、`raw`、`temperature`（0.1°C）、`humidity`；也可同时提供 `scene` 和 `note`。没有实时读数时必须填 `-9999`，不能用演示数值冒充传感器数据。这个编码器不重新抽牌。
+
+在 Visual Studio C++ 开发者终端构建（需已有 XIAO 的 ArduinoJson 依赖）：
+
+```powershell
+cl /std:c++17 /EHsc /utf-8 /O2 /I"firmware/xiao/.pio/libdeps/xiao_robot_board/ArduinoJson/src" tools/encode_daily_receipt.cpp /Fe:build/encode_daily_receipt.exe
+build/encode_daily_receipt.exe build/ticket.json build/receipt.bin
+```
+
+上述验收对应 **电脑 → BLE → 打印机**。XIAO 直连新增如下可选配置；它有独立的真机验收，不能用电脑的打印成功替代。
+
+### Indicator / YOYO 经 XIAO 蓝牙打印
+
+```mermaid
+flowchart LR
+  I[Indicator 小票预览与确认] -->|原有 Wi-Fi / HTTP| X[XIAO 打印队列]
+  Y[Robot Phone / YOYO Skill] -->|原有加密 BLE 指令| X
+  X -->|BLE 18F0 / 2AF1| P[EM5826H 打印与切纸]
+```
+
+在 XIAO 私有 `config.local.h` 保留既有传感器、灯带、Wi-Fi 和设备令牌，仅增加 `ROBO_PRINTER_BLE=1`、`ROBO_PRINTER_BLE_ADDRESS`（实机蓝牙地址）和 `ROBO_PRINTER_BLE_ADDRESS_TYPE`（0 为公开地址，1 为随机地址）。公共默认仍为 UART；启用 BLE 后不初始化打印 UART，也不向旧 D8 线路发送小票。打印机保持独立供电、蓝牙开启，打印机 USB/TTL 断开，电脑或其他客户端退出连接。
+
+两种入口仍走同一打印队列和同一日签点阵，保持预览冻结、请求去重、128 行光栅和切纸指令。手机仍与 **RoboPlanter** 配对，不需要改配打印机；打印机的客户端连接与手机命令连接分开处理，不更改手机绑定或加密要求。实现使用 [Espressif GATT Client API](https://docs.espressif.com/projects/esp-idf/en/v4.4.8/esp32s3/api-reference/bluetooth/esp_gattc.html)，并复用既有 Arduino BLE 事件分发。
+
+首次打印按已配置地址连接并验证服务，只向 `18F0/2AF1` 的无响应写特征发送。每包最多 224 字节、速率上限 9,600 字节/秒；连接等待最多 30 秒、发送等待最多 45 秒。成功后保留连接供下一张使用。新状态字段 `printer.transport`、`link_connected`、`link_ready`、`link_phase`、`link_error`、`mtu`、`bytes_sent`、`send_elapsed_ms` 用于区分配置、连接和发送结果，均不代表纸张或切刀的机械反馈。
+
+完全未发送字节的连接失败会返回 `printer_ble_*` 错误，并允许用户排除问题后明确发起新请求；原请求不会重放。已开始发送的失败进入 `recovery_required`，不能自动换串口、重新连接重发或换请求号偷偷重印。Indicator 的原有确认入口与 100 秒结果查询窗口可继续使用，手机 `A:id` 仍只代表受理，`D:id` 只代表发送完成。
+
+2026-11-03 新增固件已通过编译和离线控制测试，只更新 XIAO 应用分区并保留既有配对、Wi-Fi 和校准。XIAO 已直接连接打印机，MTU 240；12,312 字节中文短票发送约 2.283 秒（含 1 秒结束等待），用户确认内容完整、比例正常、自动切纸。随后 Indicator 的预览确认入口提交了完整 73,832 字节日签，主控约 8.691 秒完成发送；用户确认与预览一致、比例正常并自动切纸。YOYO 语音入口仍待单独实物验收。
 
 ## 打印后检查
 
-确认文字清晰、换行正确、只打印一张；断电重启后不应输出主控日志。Indicator 发起打印前需先连接到正确的 XIAO，并在状态页确认打印功能已启用。按钮不可用时，先按 [排障手册](/docs/projects/2026/roboplanter/troubleshooting) 检查网络与设备状态。
+确认文字清晰、换行正确、只打印一张；断电重启后不应输出主控日志。Indicator 发起打印前需先连接到正确的 XIAO，并在状态页确认打印功能已启用。按钮不可用时，先按 [排障手册](/zh-Hans/docs/projects/2026/roboplanter/troubleshooting) 检查网络与设备状态。

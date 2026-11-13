@@ -1,7 +1,7 @@
 ---
 title: "拍摄与分享"
 description: "项目图片、短视频、角色文案和接入经验的分享方法。"
-sidebar_position: 17
+sidebar_position: 18
 hide_title: true
 ---
 
@@ -41,7 +41,7 @@ hide_title: true
 
 选择自己已接好的功能拍摄，保留同一次操作的连续画面。音乐、字体和照片使用适合分享渠道的授权素材。
 
-花盆采用 Creeper 头造型时，可以从“以为会炸工位，结果只会发芽”的反差开场，再切到真实读数、灯光或一张打印出来的日签。展示所用设备时附上 [硬件图鉴与官方链接](/docs/projects/2026/roboplanter/hardware-catalog)，方便读者找到同款板卡。
+花盆采用 Creeper 头造型时，可以从“以为会炸工位，结果只会发芽”的反差开场，再切到真实读数、灯光或一张打印出来的日签。展示所用设备时附上 [硬件图鉴与官方链接](/zh-Hans/docs/projects/2026/roboplanter/hardware-catalog)，方便读者找到同款板卡。
 
 ## 可以借用的短句
 
@@ -57,4 +57,4 @@ hide_title: true
 
 ## 分享你的接入方式
 
-附上板卡、外设型号、固件版本、接线图和遇到的问题，其他人会更容易复现。更多内容见 [项目介绍](/docs/projects/2026/roboplanter/product-story)、[硬件入门](/docs/projects/2026/roboplanter/hardware-quickstart) 和 [视觉规范](/docs/projects/2026/roboplanter/design-system)。
+附上板卡、外设型号、固件版本、接线图和遇到的问题，其他人会更容易复现。更多内容见 [项目介绍](/zh-Hans/docs/projects/2026/roboplanter/product-story)、[硬件入门](/zh-Hans/docs/projects/2026/roboplanter/hardware-quickstart) 和 [视觉规范](/zh-Hans/docs/projects/2026/roboplanter/design-system)。

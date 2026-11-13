@@ -1,7 +1,7 @@
 ---
 title: "功能进度与开发计划"
 description: "查看模块支持情况和接下来的开发方向。"
-sidebar_position: 18
+sidebar_position: 19
 hide_title: true
 ---
 
@@ -19,7 +19,7 @@ hide_title: true
 | 环境光 | Light v1.2，SERVO3 GPIO1，遮挡变化通过 | 光学标定，ADC不等于lux |
 | 超声波 | Ranger v2.0，SERVO2 GPIO8，距离变化通过；屏幕满水/低水/空箱采集工具 | 用户已确认实际35/61/80mm参考；水位下降保护实测待完成 |
 | 继电器/泵 | Relay v1.2，SERVO1 GPIO42，空载300ms吸合释放通过；用户确认12V/150mA泵已接 | 本机已启用，用户确认500ms短出水后停止；流量及最终保护实测待完成 |
-| 灯带 | RGB GPIO40，10颗WS2813，低亮度；四模式与本地开关已有验证；屏幕自动阈值、NVS恢复和手动优先已实现 | 手机开关灯与情绪联动验收 |
+| 灯带 | RGB GPIO40，30颗WS2813，低亮度；用户确认Indicator触发绿→白→绿正常；屏幕自动阈值、NVS恢复和手动优先已实现 | 手机开关灯、琥珀色实物观察与情绪联动验收 |
 | 打印 | D8 GPIO7发送；中文、128行正确比例、切刀、七页预览一致、Logo/待办/78牌通过 | 手机自动场景与长中文写入；机械状态查询 |
 | YOYO Skill 0.4.0 | 私有上架；SC+MITM绑定及手机实时土壤/温湿度查询通过 | 断开/重启重连、灯/计时/场景语音动作逐项验收 |
 | 共享番茄钟 | 主控开始/暂停/继续/结束HTTP实测通过，Indicator显示同一状态 | 手机控制验收；主控断电不恢复计时 |
@@ -27,7 +27,7 @@ hide_title: true
 | 云辅助 | 历史网关只读查询通过，云写操作关闭 | 网关常驻和在线保障；非本地BLE前置条件 |
 | Device Kit/知识库/网页 | 离线适配工具、33条知识来源、概念3D与接线练习 | 不等于通用硬件即插即用或农业闭环 |
 
-对应[最新接线](/docs/projects/2026/roboplanter/hardware-wiring)、[YOYO日常交互](/docs/projects/2026/roboplanter/yoyo-companion)、[工位日签](/docs/projects/2026/roboplanter/daily-ticket)。代码已实现、台架HTTP通过、手机通过和实体负载通过分别记录，不互相替代。
+对应[最新接线](/zh-Hans/docs/projects/2026/roboplanter/hardware-wiring)、[YOYO日常交互](/zh-Hans/docs/projects/2026/roboplanter/yoyo-companion)、[工位日签](/zh-Hans/docs/projects/2026/roboplanter/daily-ticket)。代码已实现、台架HTTP通过、手机通过和实体负载通过分别记录，不互相替代。
 
 ## 设备接入
 
@@ -40,7 +40,7 @@ hide_title: true
 - 固件版本、启用能力和配置示例。
 - 正常响应、离线、超时和重启后的行为。
 
-[安装检查](/docs/projects/2026/roboplanter/acceptance) 包含可复用的检查表；[故障排查](/docs/projects/2026/roboplanter/troubleshooting) 介绍常见问题的定位方法。
+[安装检查](/zh-Hans/docs/projects/2026/roboplanter/acceptance) 包含可复用的检查表；[故障排查](/zh-Hans/docs/projects/2026/roboplanter/troubleshooting) 介绍常见问题的定位方法。
 
 ## 下一步开发
 
@@ -50,7 +50,7 @@ hide_title: true
 
 ### 植物观察与知识
 
-为每株植物记录地区、品种、种植起点和实际生长阶段。养护建议引用适用资料；角色成长与真实物候的关联见 [植物生长与陪伴](/docs/projects/2026/roboplanter/plant-companion)。
+为每株植物记录地区、品种、种植起点和实际生长阶段。养护建议引用适用资料；角色成长与真实物候的关联见 [植物生长与陪伴](/zh-Hans/docs/projects/2026/roboplanter/plant-companion)。
 
 ### 更多硬件适配
 

@@ -39,4 +39,4 @@ hide_title: true
 
 ## YOYO场景触发
 
-0.4.0新增checkin/lunch/meetings/rest/lowbattery五种日签，可按打卡、午饭、会议、休息、低电量话术触发，自动开关持久保存，同场景五分钟冷却。当前设备端会议日签已实印通过，手机自动触发仍待验收。语音生成不等于事先屏幕预览，超时不能重印；见[YOYO日常交互](/docs/projects/2026/roboplanter/yoyo-companion)。
+0.4.0新增checkin/lunch/meetings/rest/lowbattery五种日签，可按打卡、午饭、会议、休息、低电量话术触发，自动开关持久保存，同场景五分钟冷却。当前设备端会议日签已实印通过，手机自动触发仍待验收。语音生成不等于事先屏幕预览，超时不能重印；见[YOYO日常交互](/zh-Hans/docs/projects/2026/roboplanter/yoyo-companion)。

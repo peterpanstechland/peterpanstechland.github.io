@@ -1,20 +1,25 @@
 {
   "device_kit": {
     "filename": "roboplanter-device-kit.zip",
-    "sha256": "5e4ebf8676fa20b80cbb647f5606573253381552cb67d1322bf21736f008190d",
+    "sha256": "0231c9f29bf6051222433ff1f75b36d59efd2bae00987da16ba467ee10ea32cf",
     "files": 11
   },
   "starter": {
     "filename": "roboplanter-starter.zip",
-    "sha256": "03f91674427957897aae55f1c4c258f4cecc9ec7361bf6ca9cfc3dcedc384367",
-    "files": 196,
-    "bytes": 1512563
+    "sha256": "e4f7734530921818f4a041c96138820d821a9dea82c1599b502a61097cf5863f",
+    "files": 232,
+    "bytes": 1646160
   },
   "honor_skill": {
     "filename": "roboplanter-honor-skill.zip",
-    "version": "0.4.0",
+    "version": "1.0.3",
     "files": 3,
-    "bytes": 9591,
-    "sha256": "a6ba8285ff1acbca6ac1d5cd20c38a60120555c03f79f11c87e09ea8aebb6a09"
+    "bytes": 12563,
+    "sha256": "51564f3b42f99d0ffb2c7b5030205c03fe24c227ce4b7c4d4b6b061f6433d7a4"
+  },
+  "print_models": {
+    "filename": "roboplanter-3d-print.zip",
+    "files": 3,
+    "sha256": "6bf9c4bee1c5b7ab5d31fb33c876afb2b141f58f44bdab10742e5a1a346ca7a7"
   }
 }

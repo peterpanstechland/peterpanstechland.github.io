@@ -25,11 +25,15 @@
 #include "printer_calibration.h"
 #include "printer_transport.h"
 #include "ble_session.h"
+#include "ble_sensor_reply.h"
 #include "robo_config.h"
+#include "wifi_setup.h"
+#include "ble_printer.h"
 #include "remote_soil.h"
 #include "diagnostic_read_session.h"
 #include "dht20.h"
 #include "sen54.h"
+#include "ultrasonic_capture.h"
 #if ROBO_WS2813_RMT
 #include "ws2813_rmt.h"
 #endif
@@ -81,7 +85,7 @@ Adafruit_NeoPixel pixels(ROBO_LED_COUNT, pins::Rgb, NEO_GRB + NEO_KHZ800);
 #endif
 robo::RemoteSoil remoteSoil;
 robo::DiagnosticReadSession diagnosticRead;
-robo::LightAnimation lightAnimation;
+robo::LightOutput lightOutput;
 BLECharacteristic* bleCharacteristic;
 BLE2902* bleNotifications;
 esp_gatt_if_t bleGattsIf = ESP_GATT_IF_NONE;
@@ -105,6 +109,13 @@ const char* pairStage="idle";
 int pairDisconnectReason=-1,pairEncryptionError=0;
 uint32_t pairStarted=0;
 uint8_t currentPeer[6]={};
+uint8_t pairRepairPeer[6]={};
+robo::Result pairRepairResult;
+uint32_t pairRepairStarted=0;
+robo::Result pairReconnectResult;
+bool pairReconnecting=false, pairToolSeen=false;
+uint32_t pairReconnectStarted=0, pairToolCount=0, pairToolAt=0;
+const char* pairLastQuery="";
 robo::BlePreparedWrite<MaxBleBytes> blePreparedWrite;
 String deviceId;
 bool sen54Detected = false;
@@ -125,6 +136,14 @@ struct Sample {
   robo::Sen54Sample sen54;
   bool sen54Valid = false;
   int tankMm = -1;
+  uint32_t tankEchoUs = 0;
+  bool tankSignalHigh = false;
+  bool tankSampled = false;
+  uint8_t tankEdgeCount = 0;
+  bool tankCaptureOverflow = false;
+  bool tankTriggerLowOk = false;
+  bool tankTriggerHighOk = false;
+  uint32_t tankIrqEdges = 0;
   uint32_t timestamp = 0;
 };
 Sample sample;
@@ -252,14 +271,78 @@ void probeKnownI2cSensors() {
   }
 }
 
-int readTankDistance() {
+portMUX_TYPE tankCaptureMux = portMUX_INITIALIZER_UNLOCKED;
+volatile bool tankCaptureArmed = false;
+volatile bool tankCaptureOverflow = false;
+volatile uint32_t tankCaptureStarted = 0;
+volatile uint8_t tankCaptureCount = 0;
+volatile uint32_t tankIrqEdges = 0;
+volatile robo::UltrasonicEdge tankEdges[robo::UltrasonicMaxEdges];
+
+void ARDUINO_ISR_ATTR onTankEdge() {
+  const uint32_t now = micros();
+  const bool high = digitalRead(pins::Ultrasonic) == HIGH;
+  portENTER_CRITICAL_ISR(&tankCaptureMux);
+  ++tankIrqEdges;
+  if (tankCaptureArmed) {
+    const uint32_t elapsed = now - tankCaptureStarted;
+    if (elapsed <= robo::UltrasonicTimeoutUs) {
+      if (tankCaptureCount < robo::UltrasonicMaxEdges) {
+        tankEdges[tankCaptureCount].elapsedUs = elapsed;
+        tankEdges[tankCaptureCount].high = high;
+        ++tankCaptureCount;
+      } else tankCaptureOverflow = true;
+    }
+  }
+  portEXIT_CRITICAL_ISR(&tankCaptureMux);
+}
+
+int readTankDistance(uint32_t& echoUs, bool& signalHigh, uint8_t& edgeCount, bool& overflow,
+                     bool& lowOk, bool& highOk, uint32_t& irqEdges) {
   // Grove Ranger v2.0 uses a single bidirectional SIG, powered at 3.3V.
-  pinMode(pins::Ultrasonic, OUTPUT);
+  portENTER_CRITICAL(&tankCaptureMux);
+  tankIrqEdges = 0;
+  portEXIT_CRITICAL(&tankCaptureMux);
+  // Keep input readback while driving the existing trigger, so diagnostics
+  // can separate a clamped/output-faulted line from a missing sensor response.
+  pinMode(pins::Ultrasonic, INPUT | OUTPUT);
   digitalWrite(pins::Ultrasonic, LOW); delayMicroseconds(2);
+  lowOk = digitalRead(pins::Ultrasonic) == LOW;
   digitalWrite(pins::Ultrasonic, HIGH); delayMicroseconds(12);
+  highOk = digitalRead(pins::Ultrasonic) == HIGH;
   digitalWrite(pins::Ultrasonic, LOW);
+  portENTER_CRITICAL(&tankCaptureMux);
+  tankCaptureCount = 0;
+  tankCaptureOverflow = false;
+  tankCaptureStarted = micros();
+  tankCaptureArmed = true;
+  const uint32_t started = tankCaptureStarted;
+  portEXIT_CRITICAL(&tankCaptureMux);
+  // pinMode preserves the CHANGE interrupt; release output only after arming.
+  // Trigger edges arrive while disarmed; an initial queued LOW is ignored.
   pinMode(pins::Ultrasonic, INPUT);
-  return robo::ultrasonicDistanceMm(pulseIn(pins::Ultrasonic, HIGH, 25000));
+  robo::UltrasonicPulse pulse;
+  for (;;) {
+    robo::UltrasonicEdge edges[robo::UltrasonicMaxEdges];
+    portENTER_CRITICAL(&tankCaptureMux);
+    edgeCount = tankCaptureCount;
+    overflow = tankCaptureOverflow;
+    for (uint8_t i=0; i<edgeCount; ++i) {
+      edges[i].elapsedUs = tankEdges[i].elapsedUs;
+      edges[i].high = tankEdges[i].high;
+    }
+    portEXIT_CRITICAL(&tankCaptureMux);
+    pulse = robo::decodeUltrasonicEdges(edges,edgeCount,overflow);
+    if (pulse.complete || overflow || uint32_t(micros()-started) >= robo::UltrasonicTimeoutUs) break;
+    vTaskDelay(1);
+  }
+  portENTER_CRITICAL(&tankCaptureMux);
+  tankCaptureArmed = false;
+  irqEdges = tankIrqEdges;
+  portEXIT_CRITICAL(&tankCaptureMux);
+  echoUs = pulse.complete ? pulse.widthUs : 0;
+  signalHigh = digitalRead(pins::Ultrasonic) == HIGH;
+  return lowOk && highOk ? robo::ultrasonicDistanceMm(echoUs) : -1;
 }
 
 void sensorTask(void*) {
@@ -313,7 +396,9 @@ void sensorTask(void*) {
       }
     }
     if (ROBO_ENABLE_ULTRASONIC) {
-      next.tankMm = readTankDistance();
+      next.tankMm = readTankDistance(next.tankEchoUs, next.tankSignalHigh, next.tankEdgeCount,
+        next.tankCaptureOverflow, next.tankTriggerLowOk, next.tankTriggerHighOk, next.tankIrqEdges);
+      next.tankSampled = true;
       Lock guard(coreMutex);
       controller.updateTank(next.tankMm, millis());
       writePump();
@@ -345,6 +430,19 @@ Sample copySample() {
   return current;
 }
 
+robo::LightStatus connectionLightStatus() {
+  bool indicatorOnline;
+  {
+    Lock guard(sensorMutex);
+    // Connectivity tolerates short upload delays; sensor validity remains 3s.
+    // Read the clock under the same lock: a just-arrived sample must not look
+    // stale because its receive timestamp is later than a caller's timestamp.
+    indicatorOnline = ROBO_ENABLE_REMOTE_SOIL && remoteSoil.raw() >= 0 && remoteSoil.age(millis()) <= 10000;
+  }
+  const bool networkOnline = ROBO_WIFI_STA ? WiFi.status() == WL_CONNECTED : WiFi.softAPgetStationNum() > 0;
+  return robo::connectionLightStatus(ROBO_ENABLE_LIGHT && ROBO_ENABLE_STATUS_LIGHT && ActionsReady, networkOnline, indicatorOnline);
+}
+
 void applyLight(bool force = false) {
   if (!ROBO_ENABLE_LIGHT) return;
   Lock outputGuard(lightMutex);
@@ -356,12 +454,12 @@ void applyLight(bool force = false) {
     robo::parseLightEffect(controller.lightEffect(), effect);
   }
   const uint32_t now = millis();
-  const bool changed = lightAnimation.configure(on, effect, now);
-  if (!force && !changed && (!on || effect == robo::LightEffect::Solid)) return;
+  const bool changed = lightOutput.configure(on, effect, connectionLightStatus(), now);
+  if (!force && !changed && !lightOutput.animated()) return;
   // Pixel transmission is outside coreMutex, so it cannot hold the pump deadline
   // behind a strip update. lightMutex also serializes immediate OFF with frames.
   for (size_t i = 0; i < ROBO_LED_COUNT; ++i) {
-    const robo::LightRgb color = lightAnimation.pixel(now, i, ROBO_LED_COUNT);
+    const robo::LightRgb color = lightOutput.pixel(now, i, ROBO_LED_COUNT);
     pixels.setPixelColor(i, color.red, color.green, color.blue);
   }
   pixels.show();
@@ -379,6 +477,22 @@ void printerTask(void*) {
   PrintJob job;
   for (;;) {
     if (xQueueReceive(printQueue, &job, portMAX_DELAY) != pdTRUE) continue;
+#if ROBO_PRINTER_BLE
+    bool success = ROBO_ENABLE_PRINTER && printer_ble::startJob();
+    if (success) success = job.calibration ? robo::writePrinterCalibration(printer_ble::writeByte, ROBO_PRINTER_CUTTER_CONFIRMED) :
+      job.isDaily ? robo::writeDailyReceipt(job.daily, printer_ble::writeByte, ROBO_PRINTER_CUTTER_CONFIRMED) :
+      robo::writeReceipt(job.text, printer_ble::writeByte, ROBO_PRINTER_CUTTER_CONFIRMED);
+    if (success) success = printer_ble::finishJob();
+    if (!success) printer_ble::abortJob();
+    const auto transport = printer_ble::snapshot();
+    Serial.printf("Printer BLE job=%s ok=%d bytes=%lu elapsed_ms=%lu error=%s\n", job.id, success,
+      static_cast<unsigned long>(transport.bytes), static_cast<unsigned long>(transport.elapsedMs), transport.error);
+    {
+      Lock guard(coreMutex);
+      controller.finishPrint(job.id, success, transport.bytes > 0,
+        *transport.error ? transport.error : "printer_ble_write_failed");
+    }
+#else
     const uint32_t started = millis();
     const uint32_t budget = robo::printerTransmitBudgetMs(
         job.calibration ? robo::CalibrationWireBytes : job.isDaily ? robo::DailyReceiptBytes+6 : robo::plannedReceiptBytes(job.text, ROBO_PRINTER_CUTTER_CONFIRMED), ROBO_PRINTER_BAUD);
@@ -408,6 +522,7 @@ void printerTask(void*) {
       Lock guard(coreMutex);
       controller.finishPrint(job.id, success);
     }
+#endif
   }
 }
 
@@ -506,8 +621,28 @@ void stateJson(JsonDocument& document) {
   const auto calibration = saved.tank;
   JsonObject tank = document.createNestedObject("water_tank");
   tank["enabled"] = bool(ROBO_ENABLE_ULTRASONIC);
+  tank["signal_gpio"] = pins::Ultrasonic;
+  tank["capture"] = "gpio_edges";
+  tank["edge_count"] = current.tankEdgeCount;
+  tank["capture_overflow"] = current.tankCaptureOverflow;
+  tank["trigger_low_ok"] = current.tankTriggerLowOk;
+  tank["trigger_high_ok"] = current.tankTriggerHighOk;
+  tank["irq_edges"] = current.tankIrqEdges;
   tank["valid"] = current.tankMm >= 20;
   tank["calibrated"] = calibration.valid();
+  tank["error"] = robo::ultrasonicSampleError(ROBO_ENABLE_ULTRASONIC, current.tankSampled,
+    static_cast<uint32_t>(now-current.timestamp), current.tankEchoUs, current.tankSignalHigh);
+  if (ROBO_ENABLE_ULTRASONIC && current.tankSampled && uint32_t(now-current.timestamp)<=3000 &&
+      (!current.tankTriggerLowOk || !current.tankTriggerHighOk)) tank["error"]="trigger_level_mismatch";
+  if (current.tankSampled) {
+    tank["echo_us"] = current.tankEchoUs;
+    tank["signal_high"] = current.tankSignalHigh;
+    tank["sample_age_ms"] = static_cast<uint32_t>(now-current.timestamp);
+  } else {
+    tank["echo_us"] = nullptr;
+    tank["signal_high"] = nullptr;
+    tank["sample_age_ms"] = nullptr;
+  }
   if (current.tankMm >= 20) tank["distance_mm"] = current.tankMm;
   else tank["distance_mm"] = nullptr;
   const float level = robo::tankLevelPercent(current.tankMm, calibration);
@@ -533,6 +668,15 @@ void stateJson(JsonDocument& document) {
     Lock guard(bleMutex);
     auto yoyo=document.createNestedObject("yoyo");
     yoyo["enabled"]=bool(ROBO_ENABLE_BONDED_YOYO && companionStorage);
+    yoyo["repair_supported"]=true;
+    yoyo["reconnect_supported"]=true;
+    yoyo["reconnecting"]=pairReconnecting;
+    yoyo["notifications"]=bleSession.notificationsEnabled();
+    yoyo["tool_seen"]=pairToolSeen;
+    yoyo["tool_count"]=pairToolCount;
+    yoyo["last_query"]=pairLastQuery;
+    if(pairToolSeen)yoyo["last_tool_age_ms"]=uint32_t(now-pairToolAt);
+    yoyo["repairing"]=bondAccess.repairing();
     yoyo["connect_count"]=pairConnections;
     yoyo["security_requests"]=pairRequests;
     yoyo["pin_notifications"]=pairNotifications;
@@ -549,6 +693,7 @@ void stateJson(JsonDocument& document) {
     yoyo["pairing"]=bondAccess.enrolling(now);
     if(bondAccess.enrolling(now))yoyo["pin"]=pairPin;
   }
+  const auto ledStatus = connectionLightStatus();
   Lock guard(coreMutex);
   document["auto_print"]=controller.autoPrint();
   JsonObject pump = document.createNestedObject("pump");
@@ -567,6 +712,12 @@ void stateJson(JsonDocument& document) {
   light["enabled"] = ROBO_ENABLE_LIGHT && ActionsReady;
   light["on"] = controller.lightOn();
   light["effect"] = controller.lightEffect();
+  robo::LightEffect ledEffect = robo::LightEffect::Solid;
+  robo::parseLightEffect(controller.lightEffect(),ledEffect);
+  light["display_mode"] = robo::lightDisplayMode(controller.lightOn(),ledEffect,ledStatus);
+  light["pixel_count"] = ROBO_LED_COUNT;
+  light["brightness_limit"] = ROBO_LED_BRIGHTNESS;
+  light["status_enabled"] = bool(ROBO_ENABLE_LIGHT && ROBO_ENABLE_STATUS_LIGHT && ActionsReady);
   JsonObject automatic = document.createNestedObject("auto_light");
   const auto &autoSettings=controller.autoLight().settings();
   automatic["schema"]=1;
@@ -587,6 +738,19 @@ void stateJson(JsonDocument& document) {
   printer["daily_layout"] = robo::DailyLayoutVersion;
   printer["paper_width_dots"] = 384;
   printer["autocut"] = static_cast<bool>(ROBO_PRINTER_CUTTER_CONFIRMED);
+#if ROBO_PRINTER_BLE
+  const auto printerLink = printer_ble::snapshot();
+  printer["transport"] = "ble";
+  printer["link_connected"] = printerLink.connected;
+  printer["link_ready"] = printerLink.ready;
+  printer["link_phase"] = printerLink.phase;
+  printer["link_error"] = printerLink.error;
+  printer["mtu"] = printerLink.mtu;
+  printer["bytes_sent"] = printerLink.bytes;
+  printer["send_elapsed_ms"] = printerLink.elapsedMs;
+#else
+  printer["transport"] = "uart";
+#endif
   // The sample documents transport/cutter commands, not a status response.
   // Do not report paper, blade or physical completion from a UART write.
   printer["feedback"] = "unavailable";
@@ -771,6 +935,37 @@ void httpDiagnosticSession() {
   sendJson(ok?200:400,out);
 }
 
+// Arduino setStaticPIN() silently changes authentication to SC_ONLY.
+// Restore MITM + persistent bonding afterwards for both enrollment paths.
+void preparePairPin() {
+  pairPin=100000+esp_random()%900000;
+  bondSecurity.setStaticPIN(pairPin);
+  bondSecurity.setCapability(ESP_IO_CAP_OUT);
+  bondSecurity.setAuthenticationMode(ESP_LE_AUTH_REQ_SC_MITM_BOND);
+}
+
+// Called under bleMutex after the stack confirms deletion (or no key exists).
+void finishPairRepair(bool removed) {
+  if(!bondAccess.repairing())return;
+  const bool stored=removed && (!companionPrefs.isKey("phone") || companionPrefs.remove("phone"));
+  if(bondAccess.finishRepair(stored,millis())) {
+    preparePairPin();
+    pairStage="ready";pairAuthMode=pairFailure=-1;pairStackSuccess=false;
+    pairRepairResult.ok=true;pairRepairResult.status="completed";pairRepairResult.error="";
+  } else {
+    pairStage="repair_failed";
+    pairRepairResult.ok=false;pairRepairResult.status="failed";
+    pairRepairResult.error=removed?"pair_storage_failed":"pair_key_remove_failed";
+  }
+}
+
+void pairGapEvent(esp_gap_ble_cb_event_t event,esp_ble_gap_cb_param_t* param) {
+  if(event!=ESP_GAP_BLE_REMOVE_BOND_DEV_COMPLETE_EVT)return;
+  Lock guard(bleMutex);
+  if(bondAccess.repairing() && !memcmp(pairRepairPeer,param->remove_bond_dev_cmpl.bd_addr,6))
+    finishPairRepair(param->remove_bond_dev_cmpl.status==ESP_BT_STATUS_SUCCESS);
+}
+
 void httpCommand() {
   if (!httpAuthorized()) return;
   if (http.header("Content-Type").indexOf("application/json") != 0) {
@@ -823,6 +1018,65 @@ void httpCommand() {
   if (command.hasEffect && !jsonString(object["effect"], command.effect)) {
     sendError(400, "invalid_light_fields"); return;
   }
+  if(command.action=="reconnect_yoyo") {
+    if(object.size()!=2){sendError(400,"unexpected_fields",command.requestId.c_str());return;}
+    bool disconnect=false, advertise=false;
+    uint8_t peer[6]={};
+    robo::Result result;result.requestId=command.requestId;result.status="rejected";result.error="reconnect_unavailable";
+    {
+      Lock guard(bleMutex);
+      if(pairReconnectResult.requestId==command.requestId)result=pairReconnectResult;
+      else if(ROBO_ENABLE_BONDED_YOYO && companionStorage && bondAccess.paired() &&
+              !bondAccess.repairing() && !pairReconnecting) {
+        disconnect=bondAccess.connected();advertise=!disconnect;
+        memcpy(peer,currentPeer,6);
+        pairReconnecting=disconnect;pairReconnectStarted=millis();
+        pairStage=disconnect?"reconnecting":"reconnect_ready";
+        result.ok=true;result.status=disconnect?"accepted":"completed";result.error="";
+        pairReconnectResult=result;
+      }
+    }
+    // Disconnect only the admitted phone. Preserve bond, printer BLE client,
+    // accepted actuator jobs and their request IDs. Never reset the BLE stack.
+    if(disconnect && esp_ble_gap_disconnect(peer)!=ESP_OK) {
+      Lock guard(bleMutex);
+      pairReconnecting=false;pairStage="reconnect_failed";
+      pairReconnectResult.ok=false;pairReconnectResult.status="failed";
+      pairReconnectResult.error="phone_disconnect_failed";
+    }
+    if(advertise)BLEDevice::startAdvertising();
+    {Lock guard(bleMutex);if(pairReconnectResult.requestId==command.requestId)result=pairReconnectResult;}
+    StaticJsonDocument<384> output;resultJson(output,result);
+    sendJson(result.ok?(result.status=="accepted"?202:200):409,output);return;
+  }
+  if(command.action=="repair_yoyo") {
+    if(object.size()!=2){sendError(400,"unexpected_fields",command.requestId.c_str());return;}
+    bool start=false;
+    robo::Result result;result.requestId=command.requestId;result.status="rejected";result.error="pairing_unavailable";
+    {
+      Lock guard(bleMutex);
+      if(pairRepairResult.requestId==command.requestId)result=pairRepairResult;
+      else if(ROBO_ENABLE_BONDED_YOYO && companionStorage && !pairReconnecting && bondAccess.beginRepair()) {
+        memcpy(pairRepairPeer,bondAccess.owner(),6);
+        pairRepairStarted=millis();pairStage="repairing";
+        result.ok=true;result.status="accepted";result.error="";pairRepairResult=result;start=true;
+      } else if(bondAccess.connected()) result.error="phone_link_active";
+    }
+    if(start) {
+      int count=esp_ble_get_bond_device_num();
+      bool found=false,valid=count>=0;
+      if(count>0) {
+        std::vector<esp_ble_bond_dev_t> devices(static_cast<size_t>(count));
+        valid=esp_ble_get_bond_device_list(&count,devices.data())==ESP_OK;
+        if(valid)for(int i=0;i<count;++i)if(!memcmp(pairRepairPeer,devices[i].bd_addr,6))found=true;
+      }
+      if(!valid || !found) {Lock guard(bleMutex);finishPairRepair(valid);}
+      else if(esp_ble_remove_bond_device(pairRepairPeer)!=ESP_OK) {Lock guard(bleMutex);finishPairRepair(false);}
+      {Lock guard(bleMutex);result=pairRepairResult;}
+    }
+    StaticJsonDocument<384> output;resultJson(output,result);
+    sendJson(result.ok?(result.status=="accepted"?202:200):409,output);return;
+  }
   if(command.action=="pair_yoyo") {
     if(object.size()!=2){sendError(400,"unexpected_fields",command.requestId.c_str());return;}
     bool opened=false;
@@ -832,10 +1086,7 @@ void httpCommand() {
         // A repeated request must not rotate the PIN during phone input.
         opened=true;
       } else if(ROBO_ENABLE_BONDED_YOYO && companionStorage && bondAccess.open(millis())) {
-        pairPin=100000+esp_random()%900000;
-        bondSecurity.setStaticPIN(pairPin);
-        bondSecurity.setCapability(ESP_IO_CAP_OUT);
-        bondSecurity.setAuthenticationMode(ESP_LE_AUTH_REQ_SC_MITM_BOND);
+        preparePairPin();
         pairStage="ready";
         pairAuthMode=pairFailure=-1;pairStackSuccess=false;
         opened=true;
@@ -856,6 +1107,15 @@ void httpResult() {
   const std::string requestId = http.arg("request_id").c_str();
   if (!robo::validId(requestId)) {
     sendError(400, "invalid_request_id"); return;
+  }
+  {
+    Lock guard(bleMutex);
+    if(pairReconnectResult.requestId==requestId) {
+      StaticJsonDocument<384> output;resultJson(output,pairReconnectResult);sendJson(200,output);return;
+    }
+    if(pairRepairResult.requestId==requestId) {
+      StaticJsonDocument<384> output;resultJson(output,pairRepairResult);sendJson(200,output);return;
+    }
   }
   robo::Result result;
   bool found;
@@ -894,7 +1154,7 @@ const char* shortError(const std::string& error) {
   if (error == "request_id_conflict") return "ID";
   if (error == "idempotency_cache_full") return "FULL";
   if (error == "invalid_duration") return "TIME";
-  if (error == "printer_write_failed" || error == "printer_recovery_required") return "IO";
+  if (error == "printer_write_failed" || error == "printer_recovery_required" || error.find("printer_ble_") == 0) return "IO";
   if (error == "unknown_action") return "ACT";
   return "ARG";
 }
@@ -906,16 +1166,24 @@ std::string bleResult(const robo::Result& result) {
 
 std::string bleQuery(const std::string& field) {
   const Sample current = copySample();
+  for(const char* known:{"soil","desk","env","soil_raw","soil_v2","desk_v2"})
+    if(field==known){pairLastQuery=known;break;}
   char buffer[32];
   if ((field == "soil" || field == "air" || field == "uv" || field == "env" || field == "ambient") &&
       static_cast<uint32_t>(millis() - current.timestamp) > 3000) return "E:STALE";
-  if(field=="desk") {
+  if(field=="soil" || field=="desk") {
+    robo::SensorCalibration saved;{Lock guard(coreMutex);saved=sensorCalibration;}
+    return field=="soil"?robo::soilBleReply(current.soil,current.soilValid,saved):
+      robo::deskBleReply(current.soil,current.soilValid,saved,current.temperature,current.humidity,current.environmentValid);
+  }
+  if(field=="soil_raw")return "ADC:"+(current.soilValid?std::to_string(current.soil):"x")+":"+(current.soilValid?"1":"0");
+  if(field=="desk_v2") {
     const std::string raw=current.soilValid?std::to_string(current.soil):"x";
     const std::string temp=current.environmentValid?std::to_string(int(lround(current.temperature*10))):"x";
     const std::string hum=current.environmentValid?std::to_string(int(lround(current.humidity))):"x";
     return "K:"+raw+":"+temp+":"+hum;
   }
-  if (field == "soil") {
+  if (field == "soil_v2") {
     robo::SensorCalibration saved;
     { Lock guard(coreMutex); saved = sensorCalibration; }
     const bool calibrated = saved.soilValid();
@@ -1089,6 +1357,10 @@ class PairCallbacks : public BLESecurityCallbacks {
   bool onConfirmPIN(uint32_t) override {return false;}
   bool onSecurityRequest() override {Lock guard(bleMutex);++pairRequests;return companionStorage && bondAccess.mayPair(millis());}
   void onAuthenticationComplete(esp_ble_auth_cmpl_t result) override {
+#if ROBO_PRINTER_BLE
+    // Printer transport does not enroll as a phone or overwrite its bond.
+    if (printer_ble::isPeer(result.bd_addr)) return;
+#endif
     bool accepted=false;
     {
       Lock guard(bleMutex);
@@ -1112,6 +1384,9 @@ class PairCallbacks : public BLESecurityCallbacks {
 
 class ServerCallbacks : public BLEServerCallbacks {
   void onConnect(BLEServer* server, esp_ble_gatts_cb_param_t* param) override {
+#if ROBO_PRINTER_BLE
+    if (printer_ble::isPeer(param->connect.remote_bda)) return;
+#endif
     bool accepted;
     {
       Lock guard(bleMutex);
@@ -1121,6 +1396,8 @@ class ServerCallbacks : public BLEServerCallbacks {
       if (accepted) {
         pairStage="authenticating";pairStarted=millis();
         pairAuthMode=pairFailure=-1;pairStackSuccess=false;pairEncryptionError=0;
+        pairToolSeen=false;pairToolCount=0;
+        pairLastQuery="";
         memcpy(currentPeer,param->connect.remote_bda,6);
         bondAccess.connect(currentPeer);
         xQueueReset(bleQueue);
@@ -1143,6 +1420,9 @@ class ServerCallbacks : public BLEServerCallbacks {
     }
   }
   void onDisconnect(BLEServer*, esp_ble_gatts_cb_param_t* param) override {
+#if ROBO_PRINTER_BLE
+    if (printer_ble::isPeer(param->disconnect.remote_bda)) return;
+#endif
     bool ownerLeft;
     {
       Lock guard(bleMutex);
@@ -1152,6 +1432,10 @@ class ServerCallbacks : public BLEServerCallbacks {
         if(bondAccess.authorized())pairStage="paired_idle";
         else if(!strcmp(pairStage,"authenticating") || !strcmp(pairStage,"waiting_for_pin"))pairStage="link_lost";
         bondAccess.disconnect();
+        if(pairReconnecting) {
+          pairReconnecting=false;pairStage="reconnect_ready";
+          pairReconnectResult.ok=true;pairReconnectResult.status="completed";pairReconnectResult.error="";
+        }
         blePreparedWrite.reset();
         bleCharacteristic->setValue("RoboPlanter/1");
         xQueueReset(bleQueue);
@@ -1171,10 +1455,12 @@ void bleTask(void*) {
     if (xQueueReceive(bleQueue, &job, portMAX_DELAY) == pdTRUE) {
       Lock guard(bleMutex);
       if (!bleSession.matches(job.ticket)) continue;
+      if(pairReconnecting){bleReply(job.ticket,"E:BUSY");continue;}
       if(ROBO_ENABLE_BONDED_YOYO && !bondAccess.authorized()){bleReply(job.ticket,"E:PAIR");continue;}
       // Serialize the short command commit with disconnect. Already accepted
       // pump/print work retains its local deadline/result; it is not replayed.
       const std::string response = handleBle(job.text);
+      pairToolSeen=true;pairToolAt=millis();++pairToolCount;
       bleReply(job.ticket, response);
     }
   }
@@ -1197,7 +1483,7 @@ void setup() {
     digitalWrite(pins::Pump, LOW);
     pinMode(pins::Pump, OUTPUT);
   }
-  if (ROBO_ENABLE_PRINTER) {
+  if (ROBO_ENABLE_PRINTER && !ROBO_PRINTER_BLE) {
     digitalWrite(pins::PrinterTx, HIGH);
     pinMode(pins::PrinterTx, OUTPUT);
   }
@@ -1236,9 +1522,13 @@ void setup() {
     pixels.clear();
     pixels.show();
   }
-  if (ROBO_ENABLE_PRINTER) {
+  if (ROBO_ENABLE_PRINTER && !ROBO_PRINTER_BLE) {
     printerSerial.begin(ROBO_PRINTER_BAUD, SERIAL_8N1, pins::PrinterRx, pins::PrinterTx);
     if (!printerSerial) failClosed("Startup failed: printer UART unavailable");
+  }
+  if (ROBO_ENABLE_ULTRASONIC) {
+    pinMode(pins::Ultrasonic, INPUT);
+    attachInterrupt(pins::Ultrasonic, onTankEdge, CHANGE);
   }
   if (xTaskCreate(sensorTask, "sensors", 4096, nullptr, 1, nullptr) != pdPASS ||
       xTaskCreate(printerTask, "printer", 6144, nullptr, 1, nullptr) != pdPASS ||
@@ -1250,8 +1540,7 @@ void setup() {
   snprintf(suffix, sizeof(suffix), "%04X", static_cast<unsigned>(ESP.getEfuseMac() & 0xffff));
   deviceId = String("RoboPlanter-") + suffix;
   if (ROBO_WIFI_STA) {
-    WiFi.mode(WIFI_STA);
-    WiFi.begin(ROBO_STA_SSID,ROBO_STA_PASSWORD);
+    wifi_setup::begin(deviceId);
   } else {
     WiFi.mode(WIFI_AP);
     if (!WiFi.softAP(deviceId.c_str(), ROBO_AP_PASSWORD, 1, false, 2))
@@ -1266,6 +1555,33 @@ void setup() {
     sendJson(200, output);
   });
   http.on("/api/v1/command", HTTP_POST, httpCommand);
+  http.on("/api/v1/wifi",HTTP_GET,[](){
+    if(!httpAuthorized())return;
+    StaticJsonDocument<768> out;out["device_id"]=deviceId;
+    wifi_setup::state(out.createNestedObject("network"));sendJson(200,out);
+  });
+  http.on("/api/v1/wifi",HTTP_POST,[](){
+    if(!httpAuthorized())return;
+    if(!ROBO_WIFI_STA){sendError(409,"station_mode_required");return;}
+    if(http.header("Content-Type").indexOf("application/json")!=0){sendError(415,"content_type_required");return;}
+    String body=http.arg("plain");if(body.length()>384){sendError(413,"body_size_invalid");return;}
+    StaticJsonDocument<512> in;
+    if(deserializeJson(in,body)||!in.is<JsonObject>()){sendError(400,"invalid_wifi_request");return;}
+    std::string id,ssid,password;
+    if(in.size()!=3 || !jsonString(in["request_id"],id) || !robo::validId(id) ||
+       !jsonString(in["ssid"],ssid) || !jsonString(in["password"],password)) {sendError(400,"invalid_wifi_request");return;}
+    if(id==wifi_setup::requestId) {
+      StaticJsonDocument<768> out;out["device_id"]=deviceId;wifi_setup::state(out.createNestedObject("network"));sendJson(200,out);return;
+    }
+    {Lock guard(coreMutex);if(controller.pumpOn() || controller.printerBusy()){sendError(409,"actuator_busy");return;}}
+    if(!wifi_setup::submit(id.c_str(),ssid.c_str(),password.c_str())){sendError(409,"wifi_setup_unavailable");return;}
+    StaticJsonDocument<768> out;out["device_id"]=deviceId;wifi_setup::state(out.createNestedObject("network"));sendJson(202,out);
+  });
+  http.on("/api/v1/wifi/setup",HTTP_POST,[](){
+    if(!httpAuthorized())return;
+    if(!ROBO_WIFI_STA || !wifi_setup::openWindow()){sendError(409,"setup_unavailable");return;}
+    StaticJsonDocument<768> out;out["device_id"]=deviceId;wifi_setup::state(out.createNestedObject("network"));sendJson(200,out);
+  });
   http.on("/api/v1/calibration", HTTP_POST, httpCalibration);
   http.on("/api/v1/auto-light", HTTP_POST, httpAutoLight);
   http.on("/api/v1/sensors/soil", HTTP_POST, httpSoil);
@@ -1281,6 +1597,7 @@ void setup() {
     {Lock guard(coreMutex);controller.restoreAutoPrint(companionPrefs.getBool("auto-print",true));}
   }
   BLEDevice::init(deviceId.c_str());
+  BLEDevice::setCustomGapHandler(pairGapEvent);
   if(ROBO_ENABLE_BONDED_YOYO) {
     BLEDevice::setSecurityCallbacks(new PairCallbacks());
     bondSecurity.setCapability(ESP_IO_CAP_OUT);
@@ -1290,6 +1607,9 @@ void setup() {
     bondSecurity.setKeySize(16);
   }
   BLEDevice::setMTU(247);
+#if ROBO_PRINTER_BLE
+  if (!printer_ble::begin()) failClosed("Startup failed: BLE printer configuration");
+#endif
   BLEDevice::setCustomGattsHandler(bleGattEvent);
   BLEServer* server = BLEDevice::createServer();
   server->setCallbacks(new ServerCallbacks());
@@ -1312,6 +1632,21 @@ void setup() {
 }
 
 void loop() {
+  if(ROBO_WIFI_STA)wifi_setup::service();
+  {
+    Lock guard(bleMutex);
+    if(pairReconnecting && uint32_t(millis()-pairReconnectStarted)>5000) {
+      pairReconnecting=false;pairStage="reconnect_failed";
+      pairReconnectResult.ok=false;pairReconnectResult.status="failed";
+      pairReconnectResult.error="phone_disconnect_timeout";
+    }
+    if(bondAccess.repairing() && pairRepairResult.status=="accepted" && uint32_t(millis()-pairRepairStarted)>10000) {
+      // A late remove callback may still complete recovery. Do not admit any
+      // phone while key deletion has an unknown outcome.
+      pairStage="repair_restart_required";pairRepairResult.ok=false;
+      pairRepairResult.status="failed";pairRepairResult.error="pair_repair_timeout";
+    }
+  }
   static uint32_t lastNetworkLog=0;
   if (millis()-lastNetworkLog>=5000) {
     lastNetworkLog=millis();

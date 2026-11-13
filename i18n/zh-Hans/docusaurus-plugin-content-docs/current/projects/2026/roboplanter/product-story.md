@@ -17,13 +17,13 @@ RoboPlanter 把真实绿植、像素植物和 YOYO 对话放在同一张工位�
 
 当前花盆使用 Creeper 头造型，网页也采用方块场景和像素交互。方方正正的外壳负责好认，真实植物负责慢慢生长。
 
-硬件来自 **HONOR 与 Seeed Studio**：Robot Phone 上的 YOYO 负责对话，XIAO ESP32-S3 Plus 与 Robot Board 负责外设，SenseCAP Indicator D1 负责桌面显示。[产品实图与官方链接](/docs/projects/2026/roboplanter/hardware-catalog) 列出了具体型号和各自用途。
+硬件来自 **HONOR 与 Seeed Studio**：Robot Phone 上的 YOYO 负责对话，XIAO ESP32-S3 Plus 与 Robot Board 负责外设，SenseCAP Indicator D1 负责桌面显示。[产品实图与官方链接](/zh-Hans/docs/projects/2026/roboplanter/hardware-catalog) 列出了具体型号和各自用途。
 
 ## 让照料轻一点
 
 工位上已经有很多需要处理的事。照顾一盆植物，应该是一次轻松的停顿：看一眼读数，观察有没有新叶，记下一次浇水，然后继续手头的工作。
 
-屏幕里的植物精灵提供轻量互动，真实植物按照自己的季节生长。专注奖励可以改变精灵的表情和游戏进度；植物的生长阶段则来自实际观察。两种记录的关系见 [植物生长与陪伴养成](/docs/projects/2026/roboplanter/plant-companion)。
+屏幕里的植物精灵提供轻量互动，真实植物按照自己的季节生长。专注奖励可以改变精灵的表情和游戏进度；植物的生长阶段则来自实际观察。两种记录的关系见 [植物生长与陪伴养成](/zh-Hans/docs/projects/2026/roboplanter/plant-companion)。
 
 ## 一张工位上的四个角色
 
@@ -32,7 +32,7 @@ RoboPlanter 把真实绿植、像素植物和 YOYO 对话放在同一张工位�
 - **SenseCAP Indicator**：本地屏幕与触摸终端，提供植物养成、状态显示、照片、主题和番茄钟。
 - **项目网页**：介绍产品、展示 Creeper 头花盆的方块交互场景，并提供互动预览和接入教程。
 
-Indicator 经 Wi-Fi/HTTP 与 XIAO 通信，手机经 BLE 连接 XIAO。具体连接方式见 [硬件入门](/docs/projects/2026/roboplanter/hardware-quickstart) 和 [YOYO Skill 教程](/docs/projects/2026/roboplanter/honor-platform)。
+Indicator 经 Wi-Fi/HTTP 与 XIAO 通信，手机经 BLE 连接 XIAO。具体连接方式见 [硬件入门](/zh-Hans/docs/projects/2026/roboplanter/hardware-quickstart) 和 [YOYO Skill 教程](/zh-Hans/docs/projects/2026/roboplanter/honor-platform)。
 
 ## 日常使用
 
@@ -50,7 +50,7 @@ Indicator 经 Wi-Fi/HTTP 与 XIAO 通信，手机经 BLE 连接 XIAO。具体连
 
 ### 照料由你决定
 
-真实动作使用明确的设备名、参数和操作按钮。查询状态、点击游戏或碰触NFC不会自动浇水。明确的打卡/会议/休息等表达可在自动打印开启时生成日签，支持关闭且有冷却；详见[场景交互](/docs/projects/2026/roboplanter/yoyo-companion)。
+真实动作使用明确的设备名、参数和操作按钮。查询状态、点击游戏或碰触NFC不会自动浇水。明确的打卡/会议/休息等表达可在自动打印开启时生成日签，支持关闭且有冷却；详见[场景交互](/zh-Hans/docs/projects/2026/roboplanter/yoyo-companion)。
 
 ### 离开也没有负担
 
@@ -62,7 +62,7 @@ Indicator 经 Wi-Fi/HTTP 与 XIAO 通信，手机经 BLE 连接 XIAO。具体连
 
 ## 一点光，一点性格
 
-灯带提供常亮、呼吸、流动和彩虹模式，适合做桌面环境光。亮度和灯珠数量可以配置，也可以随时关闭。接线与命令见 [灯带教程](/docs/projects/2026/roboplanter/ws2812-lighting)。
+灯带提供常亮、呼吸、流动和彩虹模式，适合做桌面环境光。亮度和灯珠数量可以配置，也可以随时关闭。接线与命令见 [灯带教程](/zh-Hans/docs/projects/2026/roboplanter/ws2812-lighting)。
 
 工位搭子的幽默来自植物自己的慢节奏：
 
@@ -77,4 +77,4 @@ Indicator 经 Wi-Fi/HTTP 与 XIAO 通信，手机经 BLE 连接 XIAO。具体连
 
 后续开发包括更稳定的设备接入、植物观察记录、水位与灌溉反馈，以及面向不同板卡的适配器。设施农业和智能灌溉需要进一步加入分区、流量、阀门状态和离线控制。
 
-查看 [功能进度与开发计划](/docs/projects/2026/roboplanter/roadmap-evidence)，或从 [硬件入门](/docs/projects/2026/roboplanter/hardware-quickstart) 接起自己的第一台。
+查看 [功能进度与开发计划](/zh-Hans/docs/projects/2026/roboplanter/roadmap-evidence)，或从 [硬件入门](/zh-Hans/docs/projects/2026/roboplanter/hardware-quickstart) 接起自己的第一台。

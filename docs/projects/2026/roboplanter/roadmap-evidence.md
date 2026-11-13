@@ -1,61 +1,32 @@
 ---
-title: "功能进度与开发计划"
-description: "查看模块支持情况和接下来的开发方向。"
-sidebar_position: 18
+title: "Implementation progress and field evidence"
+description: "Documentation prepared November 13, 2026. The latest device confirmations recorded for this release are from November 4; writing an English page does not create a new physical acceptance result."
+sidebar_position: 19
 hide_title: true
 ---
 
-# 功能进度与开发计划
+# Implementation progress and field evidence
 
-这里汇总 RoboPlanter 的功能状态。接入自己的设备时，请按对应教程完成配置和安装检查。
+Documentation prepared November 13, 2026. The latest device confirmations recorded for this release are from November 4; writing an English page does not create a new physical acceptance result.
 
-## 当前功能 · 2026-10-29
+| Area | Evidence / remaining work |
+| --- | --- |
+| YOYO entry | Replacement private entry opened and answered a greeting |
+| Calibrated phone read | User confirmed the soil percentage was close to the Indicator |
+| Reconnect | Ordinary reconnect preserved the phone bond; state reads returned and the screen showed the request reaching XIAO |
+| Environment | SEN54 temperature/humidity/PM2.5/VOC, light changes and Indicator soil upload checked |
+| Ultrasonic | Moved to J10 RX/D7/GPIO44; target movement changed readings and the screen remained stable |
+| LEDs | All 30 pixels green → white fill light → green physically confirmed |
+| Printing | XIAO BLE and screen-triggered preview-to-paper path confirmed; proportions, full content and automatic cut passed |
+| Pump | Installed prototype previously produced water for a 0.5-second command and stopped; installed tank references still require checking after probe movement |
+| UI | Touch, language, brightness, themes, growth features and stable display checked |
+| Wi-Fi setup | Shared setup flow implemented; the complete real network-change sequence still needs acceptance |
+| Focus and scenes | Device-side implementation exists; the full phone scene-print/focus matrix and audible buzzer remain to be checked |
+| NFC / A2A | A specific Skill deep link is not yet verified; A2A is not implemented |
 
-| 模块 | 已实现 / 已验证 | 尚待完成 |
-| --- | --- | --- |
-| Indicator D1 | 480×480植物养成、五页导航、八主题、中英文、保存Wi-Fi/亮度；双缓冲；校准工具、配对大码与灯光设置已刷，用户确认显示/触摸及灯光设置保存正常 | 长期稳定性 |
-| 土壤 | RP2040 GPIO27→内部UART→屏幕→HTTP→XIAO→YOYO实际读数；屏幕五样本干湿采集、NVS保存/清除 | 在实际基质上完成标定；未标定不报告百分比 |
-| SEN54 | 替换DHT20/Air；温湿度、PM2.5、VOC与屏幕有效显示 | 长期漂移与安装环境验证；不提供CO₂ |
-| 环境光 | Light v1.2，SERVO3 GPIO1，遮挡变化通过 | 光学标定，ADC不等于lux |
-| 超声波 | Ranger v2.0，SERVO2 GPIO8，距离变化通过；屏幕满水/低水/空箱采集工具 | 用户已确认实际35/61/80mm参考；水位下降保护实测待完成 |
-| 继电器/泵 | Relay v1.2，SERVO1 GPIO42，空载300ms吸合释放通过；用户确认12V/150mA泵已接 | 本机已启用，用户确认500ms短出水后停止；流量及最终保护实测待完成 |
-| 灯带 | RGB GPIO40，10颗WS2813，低亮度；四模式与本地开关已有验证；屏幕自动阈值、NVS恢复和手动优先已实现 | 手机开关灯与情绪联动验收 |
-| 打印 | D8 GPIO7发送；中文、128行正确比例、切刀、七页预览一致、Logo/待办/78牌通过 | 手机自动场景与长中文写入；机械状态查询 |
-| YOYO Skill 0.4.0 | 私有上架；SC+MITM绑定及手机实时土壤/温湿度查询通过 | 断开/重启重连、灯/计时/场景语音动作逐项验收 |
-| 共享番茄钟 | 主控开始/暂停/继续/结束HTTP实测通过，Indicator显示同一状态 | 手机控制验收；主控断电不恢复计时 |
-| 提示音/系统提醒 | D1内置无源蜂鸣器程序已部署；Skill已映射系统提醒工具 | 蜂鸣器听音、系统提醒建立与触发 |
-| 云辅助 | 历史网关只读查询通过，云写操作关闭 | 网关常驻和在线保障；非本地BLE前置条件 |
-| Device Kit/知识库/网页 | 离线适配工具、33条知识来源、概念3D与接线练习 | 不等于通用硬件即插即用或农业闭环 |
+The local Skill is **1.0.3**. This is not a claim about the current published or installed platform version. The current Skill does not expose voice-started watering.
 
-对应[最新接线](/docs/projects/2026/roboplanter/hardware-wiring)、[YOYO日常交互](/docs/projects/2026/roboplanter/yoyo-companion)、[工位日签](/docs/projects/2026/roboplanter/daily-ticket)。代码已实现、台架HTTP通过、手机通过和实体负载通过分别记录，不互相替代。
+A transient GPIO fault was investigated but its damaged component, if any, was not conclusively identified. Restoring valid readings on D7 does not prove that the earlier D8/D9 pins were physically damaged.
 
-## 设备接入
+The [public repository](https://github.com/peterpanstechland/RoboPlanter) preserves implementation and chronological field notes. Use those records when changing a claim, and distinguish software completion, tool response and observed physical behavior.
 
-接入一种新硬件，需要完成型号识别、协议适配、采样解释和动作约束。优先从只读传感器开始，再增加带本地时限的单项动作。
-
-建议提供以下信息，方便其他人复现：
-
-- 控制板、传感器及外设型号与修订。
-- 电源、电平、针脚和接线图。
-- 固件版本、启用能力和配置示例。
-- 正常响应、离线、超时和重启后的行为。
-
-[安装检查](/docs/projects/2026/roboplanter/acceptance) 包含可复用的检查表；[故障排查](/docs/projects/2026/roboplanter/troubleshooting) 介绍常见问题的定位方法。
-
-## 下一步开发
-
-### 稳定的日常使用
-
-完成手机重连、开关灯、共享计时和自动场景打印验收；再验证提示音与系统提醒。完善土壤标定和长期运行记录。中文日签与切纸已通过，不再列为尚未实现。
-
-### 植物观察与知识
-
-为每株植物记录地区、品种、种植起点和实际生长阶段。养护建议引用适用资料；角色成长与真实物候的关联见 [植物生长与陪伴](/docs/projects/2026/roboplanter/plant-companion)。
-
-### 更多硬件适配
-
-用第二种实际控制板复用能力描述和结果格式，逐步整理板型、传感器和外设的兼容性目录。
-
-### 分区灌溉与设施农业
-
-从单个可控分区开始，加入水位、流量、阀门状态、异常停机和手动接管。扩展到多分区前，先确定掉电、断网和维护时的行为。

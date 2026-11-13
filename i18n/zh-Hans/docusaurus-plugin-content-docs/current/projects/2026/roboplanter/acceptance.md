@@ -1,13 +1,13 @@
 ---
 title: "安装与功能检查"
 description: "软件、采样、外设与手机接入的检查表。"
-sidebar_position: 19
+sidebar_position: 20
 hide_title: true
 ---
 
 # 安装与功能检查
 
-按“软件检查 → 只读采集 → 单项外设 → 手机接入”的顺序检查安装结果。操作前阅读 [硬件入门](/docs/projects/2026/roboplanter/hardware-quickstart)，异常处理见 [故障排查](/docs/projects/2026/roboplanter/troubleshooting)。
+按“软件检查 → 只读采集 → 单项外设 → 手机接入”的顺序检查安装结果。操作前阅读 [硬件入门](/zh-Hans/docs/projects/2026/roboplanter/hardware-quickstart)，异常处理见 [故障排查](/zh-Hans/docs/projects/2026/roboplanter/troubleshooting)。
 
 ## 当前台架验收摘要 · 2026-10-29
 
@@ -35,7 +35,7 @@ hide_title: true
 - 水箱参考仍为未标定。泵 `enabled:false/on:false`，没有发送泵、灯或打印动作。只更新两块ESP32的应用分区，保留NVS，RP2040未刷写。Indicator更新时发生一次USB串口中断，完整重刷与校验后，日志确认显示/触摸初始化、80%背光、Wi-Fi自动重连与土壤HTTP上传。用户随后确认“屏幕已亮，触摸正常”。
 - 该阶段提示改进版尚未刷入，后续自动灯光固件已包含它。下方检查表是复现步骤，不代表每项都已通过；末尾旧DHT20/单次土壤记录是历史。
 
-[接线总表](/docs/projects/2026/roboplanter/hardware-wiring) · [详细状态](/docs/projects/2026/roboplanter/roadmap-evidence)
+[接线总表](/zh-Hans/docs/projects/2026/roboplanter/hardware-wiring) · [详细状态](/zh-Hans/docs/projects/2026/roboplanter/roadmap-evidence)
 
 ## 1. 记录配置与结果
 
@@ -62,7 +62,7 @@ device_id / 硬件型号：
 
 ## 2. 软件检查
 
-先验证本机，不接设备。基础命令见 [硬件上手](/docs/projects/2026/roboplanter/hardware-quickstart) 与各测试目录。新设备接入基础层使用：
+先验证本机，不接设备。基础命令见 [硬件上手](/zh-Hans/docs/projects/2026/roboplanter/hardware-quickstart) 与各测试目录。新设备接入基础层使用：
 
 ```bash
 python3 -m unittest discover -s tests -p test_device_kit.py -v
@@ -87,7 +87,7 @@ python -m unittest discover -s tests -p test_mcp_bridge.py -v
 
 ## 3. 只读采集检查
 
-按 [硬件上手](/docs/projects/2026/roboplanter/hardware-quickstart) 完成型号、供电、备份、刷写和空载启动。最初所有可选传感器和执行器保持禁用，泵、打印机及原载板负载物理断开。通过后一次只加入一种外设。
+按 [硬件上手](/zh-Hans/docs/projects/2026/roboplanter/hardware-quickstart) 完成型号、供电、备份、刷写和空载启动。最初所有可选传感器和执行器保持禁用，泵、打印机及原载板负载物理断开。通过后一次只加入一种外设。
 
 | 编号 | 操作 | 应记录和通过的条件 |
 | --- | --- | --- |
@@ -103,7 +103,7 @@ python -m unittest discover -s tests -p test_mcp_bridge.py -v
 
 ## 4. Skill 对话与联通检查
 
-先按[当前Skill接入](/docs/projects/2026/roboplanter/ble-integration)完成0.4.0安装和系统蓝牙绑定，六位码在Indicator显示。私有单次读取和0.2诊断包不再是当前验收路径。
+先按[当前Skill接入](/zh-Hans/docs/projects/2026/roboplanter/ble-integration)完成0.4.0安装和系统蓝牙绑定，六位码在Indicator显示。私有单次读取和0.2诊断包不再是当前验收路径。
 
 | 操作 | 预期结果 |
 | --- | --- |
@@ -121,7 +121,7 @@ python -m unittest discover -s tests -p test_mcp_bridge.py -v
 
 ## 5. 外设与异常处理检查
 
-完成当前设备的加密绑定和只读业务回包后，再逐项进入这一阶段。真实水泵最后测试，先用电平观察或合适的测试负载；详见 [BLE 联调](/docs/projects/2026/roboplanter/ble-integration) 和 [排障](/docs/projects/2026/roboplanter/troubleshooting)。
+完成当前设备的加密绑定和只读业务回包后，再逐项进入这一阶段。真实水泵最后测试，先用电平观察或合适的测试负载；详见 [BLE 联调](/zh-Hans/docs/projects/2026/roboplanter/ble-integration) 和 [排障](/zh-Hans/docs/projects/2026/roboplanter/troubleshooting)。
 
 ### 只读与错误传播
 
@@ -178,7 +178,7 @@ python -m unittest discover -s tests -p test_mcp_bridge.py -v
 
 ### 用户自带硬件
 
-[设备平台](/docs/projects/2026/roboplanter/device-platform) 的当前验收是三套 profile 可被离线验证、未知数据保持未知、登记后不能偷偷换 profile、`hardware_id` 与设备数据匹配，以及没有网络调用和执行入口。
+[设备平台](/zh-Hans/docs/projects/2026/roboplanter/device-platform) 的当前验收是三套 profile 可被离线验证、未知数据保持未知、登记后不能偷偷换 profile、`hardware_id` 与设备数据匹配，以及没有网络调用和执行入口。
 
 通用 BLE 模板通过不等于任意蓝牙设备可用；灌溉 planned profile 通过不等于现场控制器可部署。新适配器要重做实际报文、身份、断线、联锁与单设备验收。多用户、多设备选择、绑定/解绑和远程调度需要单独测试，当前没有完成这些能力。
 
@@ -188,7 +188,7 @@ python -m unittest discover -s tests -p test_mcp_bridge.py -v
 
 ## 7. 反馈问题
 
-记录最小复现步骤、固件与手机版本、首条异常日志及相关请求ID，再按 [排障手册](/docs/projects/2026/roboplanter/troubleshooting#如何提交一份可复现的问题记录) 整理问题。设备令牌和完整 Flash 备份留在本地。
+记录最小复现步骤、固件与手机版本、首条异常日志及相关请求ID，再按 [排障手册](/zh-Hans/docs/projects/2026/roboplanter/troubleshooting#如何提交一份可复现的问题记录) 整理问题。设备令牌和完整 Flash 备份留在本地。
 
 ## 历史记录：2026-10-28 DHT20 与土壤上传检查
 

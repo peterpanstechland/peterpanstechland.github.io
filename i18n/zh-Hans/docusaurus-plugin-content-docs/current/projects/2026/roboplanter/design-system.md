@@ -1,7 +1,7 @@
 ---
 title: "产品视觉与交互设计"
 description: "工位搭子的视觉语言、角色、状态、动效和可访问性规则。"
-sidebar_position: 16
+sidebar_position: 17
 hide_title: true
 ---
 
@@ -15,7 +15,7 @@ hide_title: true
 
 当前网页采用 Minecraft 启发的方块风格：Creeper 头花盆、草方块底座、像素粒子、直角边框与合成台式按钮。纸白和浅绿留出阅读空间，深绿负责文字与边界；像素感来自轮廓、纹理和交互，不牺牲中文可读性。实体屏保留现有像素精灵和八套原生主题。
 
-HONOR Robot Phone 与 Seeed Studio 的名称在首屏露出。产品照片保留原貌，旁边写具体型号、项目用途及官方链接，统一整理在 [硬件图鉴](/docs/projects/2026/roboplanter/hardware-catalog)。网页 3D 花盆是交互预览，产品实图用于认板，两者的说明分别保留。
+HONOR Robot Phone 与 Seeed Studio 的名称在首屏露出。产品照片保留原貌，旁边写具体型号、项目用途及官方链接，统一整理在 [硬件图鉴](/zh-Hans/docs/projects/2026/roboplanter/hardware-catalog)。网页 3D 花盆是交互预览，产品实图用于认板，两者的说明分别保留。
 
 ## 2. 设计 token
 
@@ -156,4 +156,4 @@ HONOR Robot Phone 与 Seeed Studio 的名称在首屏露出。产品照片保留
 
 检查移动端单手操作、200%缩放、键盘焦点、减少动态、弱网和离线状态。图片提供替代说明，视频提供字幕；错误信息给出可执行的恢复方法。
 
-继续阅读：[项目介绍](/docs/projects/2026/roboplanter/product-story) · [拍摄与分享](/docs/projects/2026/roboplanter/social-playbook) · [功能进度](/docs/projects/2026/roboplanter/roadmap-evidence)。
+继续阅读：[项目介绍](/zh-Hans/docs/projects/2026/roboplanter/product-story) · [拍摄与分享](/zh-Hans/docs/projects/2026/roboplanter/social-playbook) · [功能进度](/zh-Hans/docs/projects/2026/roboplanter/roadmap-evidence)。

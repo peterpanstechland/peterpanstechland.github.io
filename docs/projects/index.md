@@ -6,13 +6,13 @@ slug: /projects
 ---
 
 <!-- ROBOPLANTER:START -->
-### [工位搭子 · RoboPlanter](/docs/projects/2026/roboplanter/)
+### [RoboPlanter · A Talking Desk Garden](/docs/projects/2026/roboplanter/)
 
-你先下班，我负责发芽。YOYO Skill、XIAO 设备控制、Indicator 像素养成，以及可供自带硬件使用的离线 Device Kit。
+You clock out. I'll keep growing. A real plant, a pixel companion and a small paper ritual, built with HONOR YOYO, XIAO and SenseCAP Indicator.
 
-[互动体验与原创工位海报](https://peterpanstechland.github.io/roboplanter/) · [硬件与荣耀平台教程](/docs/projects/2026/roboplanter/hardware-quickstart) · [设备接入方案](/docs/projects/2026/roboplanter/device-platform)
+[English experience](https://peterpanstechland.github.io/roboplanter/en/) · [Build tutorial](/docs/projects/2026/roboplanter/hardware-quickstart) · [System API](/docs/projects/2026/roboplanter/system-api) · [Source](https://github.com/peterpanstechland/RoboPlanter)
 
-**进度：** 2026-10-29：手机加密配对及YOYO实时读取已通过；中文日签、预览一致性与自动切纸已验收。SEN54、环境光和超声波已接入，继电器空载通过；水箱和实际标定获用户确认后，本机12V/150mA泵已启用；屏幕已有校准工具与自动灯光阈值设置。手机动作仍待逐项验收，网页交互为模拟。
+**Field evidence (November 4, 2026):** calibrated YOYO soil percentages, bond-preserving reconnect, 30-pixel status/fill light, D7 ultrasonic readings and screen-preview-to-BLE-printer output with correct proportions and automatic cutting confirmed. Full phone scene-print/focus and network-change acceptance remain outstanding. The web preview never controls hardware.
 <!-- ROBOPLANTER:END -->
 
 # Projects
