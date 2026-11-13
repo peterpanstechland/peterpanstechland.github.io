@@ -6,13 +6,13 @@ slug: /projects
 ---
 
 <!-- ROBOPLANTER:START -->
-### [工位搭子 · RoboPlanter](/zh-Hans/docs/projects/2026/roboplanter/)
+### [YOYO工位绿植搭子 · RoboPlanter](/zh-Hans/docs/projects/2026/roboplanter/)
 
-你先下班，我负责发芽。YOYO Skill、XIAO 设备控制、Indicator 像素养成，以及可供自带硬件使用的离线 Device Kit。
+你先下班，我负责发芽。一盆真实绿植、一只像素精灵、一张可以带走的工位日签。荣耀 YOYO 负责对话，XIAO 协调传感、灯光与蓝牙打印，Indicator 让陪伴常驻桌面。
 
-[互动体验与原创工位海报](https://peterpanstechland.github.io/roboplanter/) · [硬件与荣耀平台教程](/zh-Hans/docs/projects/2026/roboplanter/hardware-quickstart) · [设备接入方案](/zh-Hans/docs/projects/2026/roboplanter/device-platform)
+[先看懂作品](/zh-Hans/docs/projects/2026/roboplanter/) · [互动体验](https://peterpanstechland.github.io/roboplanter/) · [DIY 制作](/zh-Hans/docs/projects/2026/roboplanter/hardware-quickstart) · [工程 API](/zh-Hans/docs/projects/2026/roboplanter/system-api) · [公开源码](https://github.com/peterpanstechland/RoboPlanter)
 
-**进度：** 2026-10-29：手机加密配对及YOYO实时读取已通过；中文日签、预览一致性与自动切纸已验收。SEN54、环境光和超声波已接入，继电器空载通过；水箱和实际标定获用户确认后，本机12V/150mA泵已启用；屏幕已有校准工具与自动灯光阈值设置。手机动作仍待逐项验收，网页交互为模拟。
+**实机依据截至 2026-11-04：**手机校准百分比、保留绑定重连、30 灯珠绿→白→绿、D7 测距，以及屏幕预览到蓝牙打印和自动切纸已确认。完整手机场景、语音计时与实际换网仍在联调；[查看功能状态](/zh-Hans/docs/projects/2026/roboplanter/roadmap-evidence)。
 <!-- ROBOPLANTER:END -->
 
 # 项目

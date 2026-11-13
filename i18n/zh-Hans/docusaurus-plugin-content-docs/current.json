@@ -42,5 +42,9 @@
   "sidebar.docsSidebar.category.hackathons-2026-aix-origin-apex-hand": {
     "message": "AIx Origin · Apex 灵巧手",
     "description": "The label for category 'AIx Origin · Apex Hand' in sidebar 'docsSidebar'"
+  },
+  "sidebar.docsSidebar.category.RoboPlanter · Desk Companion": {
+    "message": "YOYO工位绿植搭子",
+    "description": "The RoboPlanter project category in sidebar docsSidebar"
   }
 }
