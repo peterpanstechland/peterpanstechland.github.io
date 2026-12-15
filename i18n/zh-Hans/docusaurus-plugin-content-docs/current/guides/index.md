@@ -24,7 +24,7 @@ ESP32、树莓派、Jetson、Arduino 和其他嵌入式平台的指南。
 
 ## 快速入门指南
 
-*即将推出：常见任务的分步教程。*
+**[把 Cardputer Zero 做成口袋 AI 终端](./edge/cardputer-zero-pocket.mdx)** — 先在网页上试按键，再预览 320 × 170 桌面、打包一个泡茶计时器，最后接入远端 Grok 和普通话语音输入。
 
 ### AWS
 - 设置 AWS IoT Core

@@ -1,0 +1,279 @@
+---
+sidebar_position: 3
+sidebar_label: Cardputer Zero Pocket
+title: "Turn a Cardputer Zero into a pocket AI terminal"
+description: "Try a 320 × 170 keyboard desktop, build and install a Debian tea timer, then connect to Grok on Ubuntu and dictate in Mandarin over SSH."
+tags: [cardputer-zero, m5stack, linux, edge-ai, ssh]
+keywords: [Cardputer Zero, Pocket, Omarchy, labwc, Grok, tmux, SenseVoice, dictation, Debian]
+---
+
+import CardputerHelpDemo from '@site/src/components/CardputerHelpDemo';
+
+# Turn a Cardputer Zero into a pocket AI terminal
+
+The first time I asked Grok a question on this machine, the beginning of the answer scrolled away before I could read it. I reached for a mouse wheel that wasn't there. The trick turned out to be knowing **which program owns the history**. The chat, the terminal and a pager each have their own shortcuts.
+
+I put the ones I keep forgetting on a bilingual help screen. Try it here with frames rendered on the card. Tap **1** to read the chat shortcuts, **L** to see the same page in Chinese and **4** to compare terminal scrolling. Tap **Esc** for the desktop and **Fn+H** to return.
+
+<CardputerHelpDemo />
+
+The demo switches screenshots locally. It has no device or microphone access. When focused, it also accepts digits, A, D, L and Esc on a physical keyboard. Use H for Fn+H and I for the index. Tab stays available for browser navigation.
+
+[MIT source](https://github.com/peterpanstechland/cardputer-zero-pocket) · [Readme](https://github.com/peterpanstechland/cardputer-zero-pocket/blob/main/README.md) · [Tested revision](https://github.com/peterpanstechland/cardputer-zero-pocket/tree/aea3fea008fb60a0b1a5e9ad870eb8fb0eb1519c)
+
+## Pick a stopping point
+
+| Goal | What you need | How far to go |
+| --- | --- | --- |
+| Preview the desktop or edit help | Debian with the graphics packages below | Step 1 produces three images |
+| Use the internal screen and keyboard | Cardputer Zero with working drivers | Step 2 |
+| Write and install your own tools | The card and a trusted Ubuntu host reachable over SSH | Steps 3 and 4, no AI account required |
+| Resume chats and dictate in Mandarin | Grok access and a separate speech model | Steps 5 and 6 |
+
+I wanted Omarchy's keyboard workflow in a pocket. Hardware acceleration on my unit topped out at GLES 2.0. I ended up using Debian 13 ARM64, labwc with the Pixman software renderer, and GTK for the 320 × 170 desktop and help overlay. I adapted the [Tokyo Night palette from Omarchy](https://github.com/peterpanstechland/cardputer-zero-pocket/blob/main/pocket/omarchy-license.txt) and called the project **Pocket**.
+
+The card handles keys, display and audio capture. Ubuntu builds packages, keeps the chat session alive and transcribes speech offline. Text submitted to Grok still goes to the model service. SSH connects the two computers, so the server can stay at home without any USB connection to the card.
+
+:::note Before you start
+
+Check the hardware and keyboard against the [M5Stack Cardputer Zero guide](https://docs.m5stack.com/en/compute/cardputerzero/usage). Pocket runs in user space. The repository contains no flash image, display drivers, vendor launcher or partitioning tools. Existing partitions may still be part of the boot process. Keep them intact and start with the preview.
+
+:::
+
+## 1. Render the desktop and both help screens
+
+**On the card or a compatible Debian machine**, use a regular user account. My reference setup ran system Python 3.13 and labwc 0.20.1. Check available versions with `apt policy labwc grim wlr-randr`. An active virtual environment may hide the GTK bindings installed by Debian.
+
+```bash
+sudo apt update
+sudo apt install git python3 python3-gi python3-cairo python3-gi-cairo \
+  gir1.2-gtk-3.0 gir1.2-gtklayershell-0.1 gir1.2-pango-1.0 \
+  fonts-noto-cjk fonts-dejavu-core labwc grim wlr-randr foot fuzzel
+cd "$HOME"
+git clone https://github.com/peterpanstechland/cardputer-zero-pocket.git
+cd cardputer-zero-pocket
+python3 -B -m unittest -q
+./pocket/session --preview ./preview-first
+ls -lh preview-first
+```
+
+All 14 tests passed on my card. Look for `desktop.png`, `help-zh.png` and `help-en.png`, each 320 × 170. Use a fresh output directory on each run. The script refuses to replace an existing one.
+
+My first preview script sometimes captured a black screen on a cold start. The [current version](https://github.com/peterpanstechland/cardputer-zero-pocket/blob/main/tools/preview.py) starts a separate headless labwc in a temporary directory and waits for a painted frame before taking the screenshot. It checks fonts and layout without capturing your existing desktop.
+
+To change a shortcut description, edit both languages in [pocket/help.py](https://github.com/peterpanstechland/cardputer-zero-pocket/blob/main/pocket/help.py) and render again. Each topic gets five rows. Check the longest label in each language.
+
+## 2. Read long answers on the internal display
+
+**Already running a compatible Wayland session?** Run `python3 -B pocket/help.py` from the checkout. The compositor needs GTK layer shell support. Use digits for topics, A / D to page, Tab for the index, L to switch languages and Esc to close. The default preference file is `~/.config/cz-pocket/help-language`.
+
+**For a direct Pocket session**, save your work first. Inspect the available DRM devices and connectors.
+
+```bash
+ls -l /dev/dri/
+grep -H . /sys/class/drm/card*-*/status
+grep -H '320x170' /sys/class/drm/card*-*/modes
+```
+
+Identify the connected internal panel and its corresponding `cardN` device. Verify that a 320 × 170 output is active. Proceed only from a free local text console with working display and keyboard drivers and access to the seat. Enter the verified `/dev/dri/cardN` path when prompted. An SSH shell cannot provide the local seat for this step.
+
+```bash
+cd ~/cardputer-zero-pocket
+read -r -p 'Verified DRM device path: ' drm
+WLR_DRM_DEVICES="$drm" ./pocket/session --drm
+```
+
+For the compatible v5 symbol layout, set `export CZ_CARD_KEYS=1` before launch. Alt + Esc ends the Pocket session. The launcher leaves the system login flow alone. **I verified the headless preview on the device. I have not replaced the running session with this release's direct DRM entry point.** You can skip direct display setup and build the example on Ubuntu.
+
+| Where you are | Keys | Result |
+| --- | --- | --- |
+| Grok prompt | Fn + L / Fn + M | Page up / down |
+| Chat area focused | Ctrl + K / Ctrl + J | Move one line at a time. Tab moves focus between chat and prompt |
+| Regular foot terminal | Shift + Fn + L / M | Scroll terminal history. Substitute K / N to jump to the beginning / end |
+| Long command output | `command \| less` | b goes up, Space goes down and q exits |
+| Desktop | Alt + Space / Alt + Enter | Menu / terminal. Alt + 1, 2 or 3 changes workspaces |
+| Network | Alt + N | Choose a Wi-Fi network or toggle Wi-Fi using an existing NetworkManager setup |
+
+I once found an empty tmux history while I could still see a whole conversation in Grok. Full-screen applications can redraw their own view. Use [Grok's own paging controls](https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-pager/docs/user-guide/03-keyboard-shortcuts.md) in that case. I tested Grok Build 1.0.112. Check the in-app shortcuts if your release differs.
+
+## 3. Connect from the card to Ubuntu
+
+Start on your LAN. Away from home you can use an existing [WireGuard](https://www.wireguard.com/quickstart/) tunnel. Check the route and SSH connection directly. `VPN ON` only indicates that a `wg0` interface exists. There's no need to expose an SSH port to the public internet.
+
+**On Ubuntu**, use your ordinary development account. If you've already cloned the repository, enter that checkout and skip cloning it again.
+
+```bash
+sudo apt update
+sudo apt install git python3 openssh-server tmux dpkg
+systemctl is-active ssh
+ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+cd "$HOME"
+git clone https://github.com/peterpanstechland/cardputer-zero-pocket.git
+cd cardputer-zero-pocket
+sh tools/setup-kit.sh
+```
+
+Note the ED25519 host key fingerprint for the first login. The kit installer creates `~/cz-kit` with the packager, project instructions for coding assistants and three examples. It stops if the directory already exists.
+
+**On the card**, generate a dedicated SSH key. If that filename is taken, choose a new one and change the config below to match. Use a passphrase and load the key into an SSH agent accessible to the desktop session.
+
+```bash
+sudo apt install openssh-client libqrencode4 pulseaudio-utils less
+install -d -m 700 ~/.ssh
+ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519_pocket -C cardputer-pocket
+cat ~/.ssh/id_ed25519_pocket.pub
+```
+
+Append only the **public key** printed by the last command to the development user's `~/.ssh/authorized_keys` on Ubuntu. Preserve the existing entries. See [Ubuntu's OpenSSH guide](https://documentation.ubuntu.com/server/how-to/security/openssh-server/) for permissions. Keep the private key on the card.
+
+Edit `~/.ssh/config` on the card. Add this alias, substituting your server name and username. Edit the existing block if you already have one.
+
+```text
+Host home-ubuntu
+    HostName build.example.org
+    User maker
+    IdentityFile ~/.ssh/id_ed25519_pocket
+    IdentitiesOnly yes
+    ForwardAgent no
+```
+
+```bash
+chmod 600 ~/.ssh/config
+ssh home-ubuntu 'hostname'
+ssh -o BatchMode=yes -o StrictHostKeyChecking=yes home-ubuntu \
+  'cd ~/cz-kit && python3 cztool.py projects'
+```
+
+Verify the host key on the first SSH command. The second uses the same noninteractive login as the hotkeys. Look for `agent-check`, `card-status` and `remote-grok` with their versions. If only the interactive login works, check `ssh-add -l` and make sure Pocket inherits the correct `SSH_AUTH_SOCK`.
+
+## 4. Package a three-minute tea timer
+
+**On Ubuntu**, create a new project in `~/cz-kit`.
+
+```bash
+cd ~/cz-kit
+python3 cztool.py new tea-timer
+```
+
+Open `tea-timer/app.json`. Its `id` matches the directory, `name` gives the menu label Tea Timer, and `version` starts at 1.0.0. Replace the greeting in the **newly created** `tea-timer/main.py` with this countdown. The default is three minutes. Pass 3 for a quick test.
+
+```python
+import sys
+import time
+
+seconds = int(sys.argv[1]) if len(sys.argv) > 1 else 180
+if not 1 <= seconds <= 3600:
+    raise SystemExit("Use 1 to 3600 seconds")
+end = time.monotonic() + seconds
+for left in range(seconds, 0, -1):
+    print(f"\rTea  {left // 60:02d}:{left % 60:02d}", end="", flush=True)
+    time.sleep(max(0, end - time.monotonic() - left + 1))
+print("\rTea ready! ")
+```
+
+The timer uses a monotonic deadline and rewrites one line with a carriage return. That keeps the result visible on a tiny screen. Test the source first, then inspect and run the actual contents of the package.
+
+```bash
+cd ~/cz-kit
+python3 tea-timer/main.py 3
+python3 cztool.py build tea-timer
+pkg=dist/cz-tool-tea-timer_1.0.0_all.deb
+dpkg-deb -c "$pkg"
+stage=$(mktemp -d)
+dpkg-deb -x "$pkg" "$stage"
+python3 -B "$stage/opt/cz-apps/tea-timer/app/main.py" 3
+```
+
+You should see `Tea ready!` twice. I ran both countdowns from a fresh clone of the public repository. The `dpkg-deb -x` command extracts into a temporary folder without administrator privileges.
+
+**Back on the card**, run the following or press `Alt + I` and choose `tea-timer`.
+
+```bash
+cd ~/cardputer-zero-pocket
+./pocket/cz-get tea-timer
+```
+
+The card asks Ubuntu to rebuild, downloads the file via SCP and checks the SHA-256 digest, package name, version, architecture and dependencies. It refuses downgrades. At `Install cz-tool-tea-timer 1.0.0? [y/N]`, check the package and version. Enter alone cancels. If you trust the build host and reviewed the source, type `y` and press Enter, then authorize installation. **The archive and digest come from the same host. The digest checks the transfer. You still need to review the code.**
+
+Press `Alt + Space` and search for **Tea Timer**. The menu discovers installed tools under `/opt/cz-apps/`. To try a five-minute brew, change the default to 300, bump the version to `1.0.1` and pull it again. List static assets in `files` and store writable settings in the user's home directory. See the [packaging guide](https://github.com/peterpanstechland/cardputer-zero-pocket/blob/main/docs/tools.md) for details.
+
+## 5. Resume a remote Grok chat
+
+I run the CLI on Ubuntu and keep only a terminal open on the card. I can approve login on my phone without loading Chromium on the little machine.
+
+**On Ubuntu**, use the same development account and follow the [Grok Build installation guide](https://github.com/xai-org/grok-build#installing-the-released-binary). The QR login helper expects the executable at `~/.grok/bin/grok`. Verify both versions.
+
+```bash
+export PATH="$HOME/.grok/bin:$PATH"
+grok --version
+tmux -V
+```
+
+1. **On the card**, press `Alt + R`. You can also open `Alt + Space` and search for **Ubuntu sign-in QR**. Scan with your phone and check the domain, account and device code before approving. Keep both the QR and login code private.
+2. If you get no QR code, run `BROWSER=/usr/bin/true grok login --device-auth` on Ubuntu. Complete the [device authorization flow](https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-pager/docs/user-guide/02-authentication.md) on a second device and press `Alt + R` again.
+3. When you're ready to use a model request, try “Only return the product of 320 and 170. Use no tools.” Expect **54400**. Press `Ctrl + B`, release, then press `D`. Reconnect with `Alt + R`. You should see the same `cz-grok` session.
+
+The chat can survive an SSH disconnect while tmux and Grok keep running on the host. `Alt + A` launches the local CLI with separate credentials. The optional Agent Check example includes static sample text. Use a real request to confirm account access.
+
+For a first coding task, try a tightly scoped request.
+
+> Read only the tea-timer project in ~/cz-kit. Propose an optional five-minute mode and a three-second test. Wait for confirmation before editing. Leave installed software and account files alone.
+
+## 6. Dictate a draft in Mandarin
+
+Audio goes to Ubuntu first. Only then does the client try to paste the transcript into the attached Grok prompt. Testing those parts separately helps isolate audio, network and session issues.
+
+**On Ubuntu**, I used x86-64, Python 3.12 and sherpa-onnx 2.0.4. Check the [model licensing notes](https://github.com/peterpanstechland/cardputer-zero-pocket/blob/main/NOTICE.md) and [SenseVoice model information](https://k2-fsa.github.io/sherpa/onnx/sense-voice/pretrained.html) before downloading. This fresh installation stops if `~/.local/share/cz-voice` already exists.
+
+```bash
+cd ~/cardputer-zero-pocket
+sudo apt install python3-venv curl ca-certificates tmux
+sh tools/setup-voice.sh
+```
+
+The [installer](https://github.com/peterpanstechland/cardputer-zero-pocket/blob/main/tools/setup-voice.sh) creates a Python environment, checks the archive digest and extracts the model, tokens, license and a Mandarin sample. The final line should be a Chinese sentence. To repeat the sample test, run this from the checkout.
+
+```bash
+python3 tools/check-voice.py "$HOME/.local/share/cz-voice/models/zh.wav"
+```
+
+In one measurement, a 5.6-second public clip took about 2.2 seconds to transcribe on Ubuntu and roughly four seconds end to end with SSH and the card preview. Your host and network will affect both times. The recognizer got a homophone wrong in that sample, a good reason to keep the final Enter key in human hands.
+
+**In the card's graphical session**, try preview mode first.
+
+```bash
+cd ~/cardputer-zero-pocket
+pactl list short sources
+./pocket/pocket voice-test
+```
+
+- Choose a microphone source. Avoid playback devices containing `monitor`. The default source is `alsa_input.platform-sound.stereo-fallback`. To test another one, use `CZ_MIC='your-source-name' ./pocket/pocket voice-test`. Export that variable before starting Pocket to apply it to shortcuts.
+- Say “请把泡茶时间改成五分钟” and press Space. **Voice test** sends audio to Ubuntu and displays a transcript without pasting anything into Grok.
+- For a real draft, press `Alt + R` and check that the normal Grok prompt is active. Press `Alt + V` to record for up to 25 seconds. Stop with Space or `Alt + V`. Esc discards a recording in progress.
+- The client attempts to paste the transcript automatically. Review numbers, paths and the active prompt. Press Enter yourself to submit. If the transcript is pending, use R to connect, verify the target, then Tab to paste.
+
+The [client](https://github.com/peterpanstechland/cardputer-zero-pocket/blob/main/pocket/voice.py) takes the left ES8389 channel and sends 16 kHz, 16-bit mono PCM over SSH to the [server's standard input](https://github.com/peterpanstechland/cardputer-zero-pocket/blob/main/voice/server.py). The code doesn't write recording files or open another listening port. Recognition runs offline on Ubuntu and currently uses Mandarin regardless of the help language. Other clients sharing the tmux session can see the draft. Text you submit to Grok goes to the hosted service.
+
+## Troubleshooting and cleanup
+
+| Symptom | First check |
+| --- | --- |
+| Black or missing preview | Use a new folder. Check `labwc --version`, `grim` and `wlr-randr` before trying the internal panel |
+| Chinese glyphs are boxes | Install `fonts-noto-cjk` and reopen help. Check GTK with the system Python |
+| Alt + N does nothing | Check NetworkManager with `nmcli radio wifi`. Avoid switching network managers over your only remote connection |
+| Remote window closes | Repeat the BatchMode check in step 3. Check `tmux -V` and `~/.grok/bin/grok --version` |
+| Transcript appears but won't paste | Inspect `tmux list-panes -t cz-grok`. Keep one Grok pane in the active window, leave copy mode and attach the session |
+| New project is missing | On Ubuntu run `cd ~/cz-kit && python3 cztool.py projects`. Check the directory, ID and version |
+
+To remove the example, close the timer and remove just its package on the card. Skip this if you only extracted it.
+
+```bash
+dpkg-query -W cz-tool-tea-timer
+sudo dpkg --remove cz-tool-tea-timer
+```
+
+Alt + Esc exits the desktop. These steps do not enable automatic startup. To retire the card's SSH access, remove only its public key from the Ubuntu account and end existing sessions separately. The speech process runs on demand. Once unused, its directory can be archived independently.
+
+## What's open source
+
+The [public repository](https://github.com/peterpanstechland/cardputer-zero-pocket) includes the desktop, keyboard mappings, bilingual help, Debian packaging tools, examples, remote login client, voice client and recognition server source. The original work uses [MIT](https://github.com/peterpanstechland/cardputer-zero-pocket/blob/main/LICENSE) and retains the upstream palette notice. Vendor software, boot images, private routing and privilege rules, credentials, recordings, model weights and third-party binaries are excluded. See the [release inventory](https://github.com/peterpanstechland/cardputer-zero-pocket/blob/main/NOTICE.md) before redistributing.

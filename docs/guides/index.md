@@ -24,7 +24,7 @@ Machine learning and AI implementation guides, from cloud inference to edge depl
 
 ## Quick Start Guides
 
-*Coming soon: Step-by-step tutorials for common tasks.*
+**[Build a pocket AI terminal with Cardputer Zero](./edge/cardputer-zero-pocket.mdx)** — Try the bilingual keyboard demo, preview the 320 × 170 desktop, package a tea timer and add remote Grok with Mandarin dictation.
 
 ### AWS
 - Setting up AWS IoT Core

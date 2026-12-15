@@ -1,0 +1,279 @@
+---
+sidebar_position: 3
+sidebar_label: Cardputer Zero 口袋终端
+title: "把 Cardputer Zero 做成口袋 AI 终端"
+description: "在 320 × 170 内屏上用键盘读长回答。动手预览 Pocket 桌面，打包第一个 Debian 小工具，再用 SSH 接入 Ubuntu 上的 Grok 和离线普通话识别。"
+tags: [cardputer-zero, m5stack, linux, edge-ai, ssh]
+keywords: [Cardputer Zero, Pocket, Omarchy, labwc, Grok, tmux, SenseVoice, 语音输入, Debian]
+---
+
+import CardputerHelpDemo from '@site/src/components/CardputerHelpDemo';
+
+# 把 Cardputer Zero 做成口袋 AI 终端
+
+第一次用这台小机器问 Grok，回答还没读完，开头就滚出了屏幕。伸手想拨滚轮，才想起来手里只有一块键盘。解决这个问题的关键是弄清楚 **谁在管这段历史**。对话、终端、阅读器各有一套翻页键。
+
+我把常用操作做进了一个按 `Fn + H` 就能打开的双语帮助页。先试试下面的实机画面。点 **1** 找到 Grok 翻页，再点 **L** 看同一页的英文，点 **4** 对比终端。按 **Esc** 看桌面，点 **Fn+H** 回来。
+
+<CardputerHelpDemo zh />
+
+这组按键只切换网页里的截图，不会连接设备或打开麦克风。焦点在演示区时也可以按数字、A、D、L 和 Esc。网页用 H 模拟 Fn+H，用 I 返回目录，Tab 留给浏览器切换焦点。
+
+[查看 MIT 源码](https://github.com/peterpanstechland/cardputer-zero-pocket) · [中文说明](https://github.com/peterpanstechland/cardputer-zero-pocket/blob/main/README.zh-CN.md) · [本教程测试的代码](https://github.com/peterpanstechland/cardputer-zero-pocket/tree/aea3fea008fb60a0b1a5e9ad870eb8fb0eb1519c)
+
+## 先选一条适合自己的路线
+
+| 想试什么 | 需要什么 | 做到哪一步 |
+| --- | --- | --- |
+| 看桌面、改帮助 | 有图形组件的 Debian 环境 | 第 1 步就有三张预览图 |
+| 让内屏和键盘接管操作 | 已能驱动内屏、键盘的 Cardputer Zero | 第 2 步 |
+| 自己写工具并安装 | 卡片机和一台能通过 SSH 访问的 Ubuntu | 第 3、4 步，无需 AI 账号 |
+| 随时接着聊，普通话口述 | 在上面的基础上准备 Grok 账号及语音模型 | 第 5、6 步 |
+
+起点是想把 Omarchy 的键盘习惯带到卡片机上。这台机器实测硬件加速只到 GLES 2.0，我最终选了 Debian 13 ARM64、labwc 和 Pixman 软件渲染，用 GTK 画 320 × 170 的桌面和帮助。配色沿用了 [Omarchy 的 Tokyo Night](https://github.com/peterpanstechland/cardputer-zero-pocket/blob/main/pocket/omarchy-license.txt)。项目取名 **Pocket**。
+
+卡片机负责按键、显示、收音。Ubuntu 负责打包、保持会话和离线识别。提交给 Grok 的文字仍会发送给模型服务。两台机器能通过 SSH 互通就够了，服务器身边不用接 USB。
+
+:::note 动手前先确认系统
+
+这是独立的用户空间项目，面向 **Cardputer Zero**。请先看 [M5Stack 的设备使用说明](https://docs.m5stack.com/en/compute/cardputerzero/usage) 核对机型和键盘。源码不含刷机镜像、显示驱动、原厂启动器或分区脚本。原厂系统的启动链可能还会用到现有分区。请保留它们，先做预览。
+
+:::
+
+## 1. 让桌面先画出三张图
+
+**在卡片机或兼容的 Debian 机器上**，用普通用户执行。实测版本是系统 Python 3.13 和 labwc 0.20.1。先用 `apt policy labwc grim wlr-randr` 看当前软件源能提供的版本。虚拟环境里的 Python 可能找不到系统安装的 GTK 绑定。
+
+```bash
+sudo apt update
+sudo apt install git python3 python3-gi python3-cairo python3-gi-cairo \
+  gir1.2-gtk-3.0 gir1.2-gtklayershell-0.1 gir1.2-pango-1.0 \
+  fonts-noto-cjk fonts-dejavu-core labwc grim wlr-randr foot fuzzel
+cd "$HOME"
+git clone https://github.com/peterpanstechland/cardputer-zero-pocket.git
+cd cardputer-zero-pocket
+python3 -B -m unittest -q
+./pocket/session --preview ./preview-first
+ls -lh preview-first
+```
+
+我在卡片机上跑完了 14 项测试。打开新目录，应能看到 `desktop.png`、`help-zh.png` 和 `help-en.png`，每张都是 320 × 170。重新运行时换个目录名，已有目录会被保护。
+
+第一版预览脚本在冷启动时偶尔给我一张黑图。后来我让 [预览程序](https://github.com/peterpanstechland/cardputer-zero-pocket/blob/main/tools/preview.py) 在临时目录中启动独立的无显示器 labwc，等画面真正出现颜色再截取。这个步骤验证字体、绘制和布局，保留当前桌面，也不会截取你正在用的窗口。
+
+想改帮助页，可以在 [pocket/help.py](https://github.com/peterpanstechland/cardputer-zero-pocket/blob/main/pocket/help.py) 里同步改中英文条目并重新生成预览。每页五行。改完先看最长的那句话能不能放下。
+
+## 2. 在内屏上用键盘阅读
+
+**已有兼容的 Wayland 会话**，可以在项目根目录执行 `python3 -B pocket/help.py` 测试帮助浮层。窗口管理器需要支持 GTK layer shell。按数字直达具体一页，A / D 翻页，Tab 回目录，L 切换语言，Esc 关闭。语言偏好默认保存在 `~/.config/cz-pocket/help-language`。
+
+**要直接启动 Pocket**，先保存工作。下面几行只检查显卡和接口。
+
+```bash
+ls -l /dev/dri/
+grep -H . /sys/class/drm/card*-*/status
+grep -H '320x170' /sys/class/drm/card*-*/modes
+```
+
+找到已连接的内屏接口，核对它对应的 `cardN` 以及 320 × 170 的当前输出。只有在内屏驱动、键盘、普通用户的显示与输入权限都就绪，且本地文字控制台空闲时，才执行下一段。按提示填核实过的 `/dev/dri/cardN` 路径。用 SSH 登录的窗口不适合这一步。
+
+```bash
+cd ~/cardputer-zero-pocket
+read -r -p 'Verified DRM device path: ' drm
+WLR_DRM_DEVICES="$drm" ./pocket/session --drm
+```
+
+需要兼容的 v5 键盘符号映射时，在启动前设置 `export CZ_CARD_KEYS=1`。按 `Alt + Esc` 结束 Pocket 会话，回到启动它的环境。公开版没有改写系统登录流程。**我在实机验证了离屏预览，未用公开版的直接 DRM 入口替换现有内屏会话。** 如果系统尚未支持内屏，跳过这一段，仍可在 Ubuntu 上继续写工具。
+
+| 正在做什么 | 按什么 | 会发生什么 |
+| --- | --- | --- |
+| Grok 对话 | Fn + L / Fn + M | 上一页 / 下一页 |
+| 对话区已有焦点 | Ctrl + K / Ctrl + J | 上下各滚一行，Tab 在输入框和对话区之间切换 |
+| 普通 foot 终端 | Shift + Fn + L / M | 上下翻终端历史，换成 K / N 可到最早或最新位置 |
+| 阅读很长的输出 | `命令 \| less` | b 上翻，空格下翻，q 退出 |
+| 启动器和窗口 | Alt + 空格 / Alt + Enter | 菜单 / 终端，Alt + 1、2、3 切换工作区 |
+| 网络 | Alt + N | 使用已有 NetworkManager 选择或开关 Wi-Fi |
+
+我检查过一次 tmux 的历史，里面空空的，Grok 对话却明明还在。全屏程序会自己重绘界面。遇到这种情况，用 [Grok 内部的翻页键](https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-pager/docs/user-guide/03-keyboard-shortcuts.md) 就能往回读。这里的按键对应我测试的 Grok Build 1.0.112。换版本后也可以打开内置帮助核对。
+
+## 3. 让卡片机主动连回 Ubuntu
+
+先在同一局域网测试。外出时可以复用自己的 [WireGuard](https://www.wireguard.com/quickstart/) 隧道。先验证到主机的路由和 SSH，再看桌面状态。`VPN ON` 只代表系统有 `wg0` 接口。无需把 SSH 端口直接暴露在公网。
+
+**Ubuntu 上**用平时开发的普通账号操作。已有仓库就进入相应目录，跳过重复克隆。
+
+```bash
+sudo apt update
+sudo apt install git python3 openssh-server tmux dpkg
+systemctl is-active ssh
+ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+cd "$HOME"
+git clone https://github.com/peterpanstechland/cardputer-zero-pocket.git
+cd cardputer-zero-pocket
+sh tools/setup-kit.sh
+```
+
+记下主机 ED25519 公钥的指纹，首次连接时核对。`setup-kit.sh` 会创建 `~/cz-kit`，里面有打包器、给编程助手看的项目约定和三个示例。已有同名目录时脚本会停止，保留旧项目。
+
+**卡片机上**给它独立的 SSH 密钥。如果下面的文件名已存在，请先换名字，同时改后面的配置。设置口令后，把密钥加入桌面可以访问的 ssh-agent。
+
+```bash
+sudo apt install openssh-client libqrencode4 pulseaudio-utils less
+install -d -m 700 ~/.ssh
+ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519_pocket -C cardputer-pocket
+cat ~/.ssh/id_ed25519_pocket.pub
+```
+
+只把最后一行命令输出的 **公钥** 追加到 Ubuntu 开发账号的 `~/.ssh/authorized_keys`，保留原有条目。按 [Ubuntu OpenSSH 指南](https://documentation.ubuntu.com/server/how-to/security/openssh-server/) 检查权限。私钥留在卡片机上。
+
+编辑卡片机的 `~/.ssh/config`，为下面的别名添加一段配置，把示例域名和用户名换成自己的。如果已有同名条目，直接编辑原条目。
+
+```text
+Host home-ubuntu
+    HostName build.example.org
+    User maker
+    IdentityFile ~/.ssh/id_ed25519_pocket
+    IdentitiesOnly yes
+    ForwardAgent no
+```
+
+```bash
+chmod 600 ~/.ssh/config
+ssh home-ubuntu 'hostname'
+ssh -o BatchMode=yes -o StrictHostKeyChecking=yes home-ubuntu \
+  'cd ~/cz-kit && python3 cztool.py projects'
+```
+
+第一条 SSH 命令核对主机身份，第二条按快捷键实际使用的非交互方式连接。看到 `agent-check`、`card-status`、`remote-grok` 和版本号，才说明链路正常。若手动能登而第二条失败，用 `ssh-add -l` 检查密钥是否已解锁，并确认启动 Pocket 的会话也有相同的 `SSH_AUTH_SOCK`。
+
+## 4. 做一个真正能安装的泡茶计时器
+
+**Ubuntu 上**进入 `~/cz-kit`，创建一个新工具。
+
+```bash
+cd ~/cz-kit
+python3 cztool.py new tea-timer
+```
+
+打开 `tea-timer/app.json`。`id` 与目录名都是 `tea-timer`，`name` 是菜单里的 Tea Timer，`version` 从 1.0.0 开始。生成的入口文件只会打招呼。把 **新建的** `tea-timer/main.py` 换成下面这几行。默认泡茶三分钟，测试时传入 3 秒就行。
+
+```python
+import sys
+import time
+
+seconds = int(sys.argv[1]) if len(sys.argv) > 1 else 180
+if not 1 <= seconds <= 3600:
+    raise SystemExit("Use 1 to 3600 seconds")
+end = time.monotonic() + seconds
+for left in range(seconds, 0, -1):
+    print(f"\rTea  {left // 60:02d}:{left % 60:02d}", end="", flush=True)
+    time.sleep(max(0, end - time.monotonic() - left + 1))
+print("\rTea ready! ")
+```
+
+我用 `monotonic()` 算出结束时刻，用回车符在原地更新一行。这样计时结束时，一块小屏上仍然只有一行结果。先在 Ubuntu 验证源码，再检查实际打进包里的那一份。
+
+```bash
+cd ~/cz-kit
+python3 tea-timer/main.py 3
+python3 cztool.py build tea-timer
+pkg=dist/cz-tool-tea-timer_1.0.0_all.deb
+dpkg-deb -c "$pkg"
+stage=$(mktemp -d)
+dpkg-deb -x "$pkg" "$stage"
+python3 -B "$stage/opt/cz-apps/tea-timer/app/main.py" 3
+```
+
+两处都应该看到 `Tea ready!`。我用公开仓库从头跑过这两次倒计时。`dpkg-deb -x` 在临时目录里展开文件，检查这一步无需管理员权限。
+
+**回到卡片机**，在项目根目录执行下面的命令，或者按 `Alt + I` 选择 `tea-timer`。
+
+```bash
+cd ~/cardputer-zero-pocket
+./pocket/cz-get tea-timer
+```
+
+卡片机会让 Ubuntu 重新打包，经 SCP 拉回文件，核对 SHA-256、包名、版本、架构及依赖，拒绝降级。提示 `Install cz-tool-tea-timer 1.0.0? [y/N]` 时先核对包名和版本，回车取消。确认信任主机和项目源码后，输入 `y` 并回车，按提示授权安装。**同一台机器提供文件和摘要，摘要能检查传输一致性，不能代替代码审查。**
+
+按 `Alt + 空格` 搜索 **Tea Timer**。启动器从 `/opt/cz-apps/` 扫描已安装项目。以后想改成五分钟，把默认值调到 300，版本提升到 `1.0.1` 后重新拉取。图标、数据表等静态资源需要写进 `files`，用户设置放在家目录。更多规则见 [打包指南](https://github.com/peterpanstechland/cardputer-zero-pocket/blob/main/docs/tools.md)。
+
+## 5. 在手掌里接着用远端 Grok
+
+我把重的工作留给 Ubuntu。卡片机只需要一个 SSH 终端，登录时可以拿手机扫屏幕上的码，省去了在卡片机上打开 Chromium 的开销。
+
+**Ubuntu 上**用同一个开发账号，按 [Grok Build 官方安装说明](https://github.com/xai-org/grok-build#installing-the-released-binary) 安装 CLI。Pocket 的扫码入口预期它位于 `~/.grok/bin/grok`。检查两个程序都能正常返回版本号。
+
+```bash
+export PATH="$HOME/.grok/bin:$PATH"
+grok --version
+tmux -V
+```
+
+1. **卡片机上**按 `Alt + R`。首次使用时也可以从 `Alt + 空格` 搜索 **Ubuntu sign-in QR**。用手机确认登录域名、账号和设备码一致，再批准。二维码和授权码只给自己看。
+2. 如果二维码没有出现，可在 Ubuntu 执行 `BROWSER=/usr/bin/true grok login --device-auth`，用另一台设备按 [官方授权流程](https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-pager/docs/user-guide/02-authentication.md) 登录，回到卡片机再按 `Alt + R`。
+3. 愿意消耗一次模型用量时，输入「只回答 320 乘 170 的结果，不要调用工具」。预期结果是 **54400**。依次按 `Ctrl + B`、松开、再按 `D`，随后用 `Alt + R` 接回原来的 `cz-grok` 会话。
+
+只要远端 tmux 和 Grok 进程还在，断开 SSH 后任务就可以保留。`Alt + A` 指向本机 CLI，登录状态与 Ubuntu 分开。菜单里的 Agent Check 示例包含静态样例文字，不能据此判断账号是否可用。
+
+想让助手参与开发，可以这样提需求。
+
+> 在 ~/cz-kit 中只阅读 tea-timer 项目，帮我设计一个可选的五分钟模式。先给出修改建议和三秒自测方法，等我确认后再改。不要安装软件，也不要访问账号文件。
+
+## 6. 把口述变成可检查的草稿
+
+语音走两段路。第一段从麦克风到 Ubuntu，第二段才是把文字送进已连接的 Grok 输入框。先单独测试第一段，更容易判断是声音、网络还是会话出了问题。
+
+**Ubuntu 上**我用 x86-64、Python 3.12 和 sherpa-onnx 2.0.4。先阅读 [模型许可说明](https://github.com/peterpanstechland/cardputer-zero-pocket/blob/main/NOTICE.md) 和 [SenseVoice 模型资料](https://k2-fsa.github.io/sherpa/onnx/sense-voice/pretrained.html)。以下操作适合首次安装，会另行下载依赖和模型，已有 `~/.local/share/cz-voice` 时会停止。
+
+```bash
+cd ~/cardputer-zero-pocket
+sudo apt install python3-venv curl ca-certificates tmux
+sh tools/setup-voice.sh
+```
+
+[安装脚本](https://github.com/peterpanstechland/cardputer-zero-pocket/blob/main/tools/setup-voice.sh) 创建独立 Python 环境，校验下载包，抽取模型、词表、许可与中文样音。最后应出现一句中文。可以单独重跑样音测试。
+
+```bash
+python3 tools/check-voice.py "$HOME/.local/share/cz-voice/models/zh.wav"
+```
+
+我测到的一段公开样音长约 5.6 秒，Ubuntu 识别约 2.2 秒，加上 SSH 往返和卡片机预览约 4 秒。这个数字只代表当时的主机和网络。样音里还有同音字误识别，所以我保留了手动回车这一步。
+
+**在卡片机的图形会话里**先启动只看结果的试音模式。
+
+```bash
+cd ~/cardputer-zero-pocket
+pactl list short sources
+./pocket/pocket voice-test
+```
+
+- 找到真实麦克风输入，避开名称中带 `monitor` 的回放源。默认输入是 `alsa_input.platform-sound.stereo-fallback`。如果设备名不同，可先用 `CZ_MIC='实际输入名' ./pocket/pocket voice-test` 验证。要让快捷键也读到该值，请在启动 Pocket 前导出该变量。
+- 对着麦克风说「请把泡茶时间改成五分钟」，按空格结束。**Voice test** 会发送音频给 Ubuntu 并显示文字，不会填入 Grok。
+- 准备好正式使用时，先按 `Alt + R`，确认 Grok 处于普通输入状态。按 `Alt + V` 开始，说完按空格或再按 `Alt + V` 结束，最长 25 秒。录音中按 Esc 可以放弃。
+- 识别后会自动尝试粘贴为草稿。检查数字、路径和当前提示框，自己按 Enter 才发送。若显示待填入，按 R 连接 Grok，检查会话后再按 Tab 填入。
+
+[客户端](https://github.com/peterpanstechland/cardputer-zero-pocket/blob/main/pocket/voice.py) 取 ES8389 左声道，将 16 kHz、16 位的单声道 PCM 经 SSH 送到 [服务端](https://github.com/peterpanstechland/cardputer-zero-pocket/blob/main/voice/server.py) 的标准输入。程序不主动写录音文件，也不用再开监听端口。识别在 Ubuntu 上离线运行，当前固定为普通话。帮助页切换英文不会改变识别语言。共享同一 tmux 会话的人也能看到草稿，发给 Grok 的文字还会经过相应的云服务。
+
+## 卡住了，先看哪一段
+
+| 现象 | 最短检查路径 |
+| --- | --- |
+| 预览黑屏或没有输出 | 换新目录，检查 `labwc --version`、`grim` 和 `wlr-randr`，先解决无显示器预览再试内屏 |
+| 中文全是方框 | 安装 `fonts-noto-cjk`，重启帮助页。用系统 Python 检查 GTK 绑定 |
+| Alt + N 没反应 | 用 `nmcli radio wifi` 检查 NetworkManager。不要在只有远程连接时贸然切换网络管理器 |
+| 远端入口闪退 | 先重复第 3 步的 BatchMode 测试，再查 `tmux -V` 与 `~/.grok/bin/grok --version` |
+| 能识别，填不进去 | 用 `tmux list-panes -t cz-grok` 检查活动窗口。保持一个 Grok 面板，退出复制模式并连回会话 |
+| 找不到新工具 | 在 Ubuntu 跑 `cd ~/cz-kit && python3 cztool.py projects`，核对目录名、ID 和版本 |
+
+**撤回练习**时，先结束计时器，再在卡片机移除自己刚装的包。只解包测试过就跳过这一步。
+
+```bash
+dpkg-query -W cz-tool-tea-timer
+sudo dpkg --remove cz-tool-tea-timer
+```
+
+按 `Alt + Esc` 退出桌面。本教程没有设置开机自启。停用远程访问时，从 Ubuntu 的授权列表中只撤销这台卡片机对应的公钥，已有会话另行正常退出。语音服务按需运行，确认不再使用后可以单独归档其目录。
+
+## 这次开源了什么
+
+[独立仓库](https://github.com/peterpanstechland/cardputer-zero-pocket) 里有通用桌面和键位、双语帮助、Debian 打包器及示例、远端登录客户端、语音客户端和识别服务端源码。原创部分采用 [MIT](https://github.com/peterpanstechland/cardputer-zero-pocket/blob/main/LICENSE)，保留上游配色的版权声明。厂商程序、启动镜像、私有网络和提权配置、账号密钥、录音、模型权重及第三方二进制文件都留在发布范围之外。复用前可以先看 [发布清单](https://github.com/peterpanstechland/cardputer-zero-pocket/blob/main/NOTICE.md)。
