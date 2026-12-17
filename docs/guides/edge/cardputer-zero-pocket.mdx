@@ -11,6 +11,8 @@ import CardputerHelpDemo from '@site/src/components/CardputerHelpDemo';
 
 # Turn a Cardputer Zero into a pocket AI terminal
 
+**Stuck on the M5Stack logo?** [Jump to the two recovery methods](#m5stack-logo). You can try either one without installing Pocket.
+
 The first time I asked Grok a question on this machine, the beginning of the answer scrolled away before I could read it. I reached for a mouse wheel that wasn't there. The trick turned out to be knowing **which program owns the history**. The chat, the terminal and a pager each have their own shortcuts.
 
 I put the ones I keep forgetting on a bilingual help screen. Try it here with frames rendered on the card. Tap **1** to read the chat shortcuts, **L** to see the same page in Chinese and **4** to compare terminal scrolling. Tap **Esc** for the desktop and **Fn+H** to return.
@@ -254,10 +256,97 @@ pactl list short sources
 
 The [client](https://github.com/peterpanstechland/cardputer-zero-pocket/blob/main/pocket/voice.py) takes the left ES8389 channel and sends 16 kHz, 16-bit mono PCM over SSH to the [server's standard input](https://github.com/peterpanstechland/cardputer-zero-pocket/blob/main/voice/server.py). The code doesn't write recording files or open another listening port. Recognition runs offline on Ubuntu and currently uses Mandarin regardless of the help language. Other clients sharing the tmux session can see the draft. Text you submit to Grok goes to the hosted service.
 
+## Stuck on the M5Stack logo? {#m5stack-logo}
+
+My **Cardputer Zero** still showed the boot logo after a minute and the keyboard did nothing. I could reach Linux over USB. One change to `config.txt` brought back the screen and keyboard on the next reboot. I kept the existing system and files.
+
+**Pick one method.** Both edit the same file. If you've never used a terminal, start with A.
+
+- [A. Use a microSD card reader](#sd-card) if you can't connect to the device or prefer a text editor.
+- [B. Use SSH or ADB](#ssh-adb) if you can already open a terminal on the Cardputer Zero. Leave the card in place.
+
+I tested this on the **Zero**. The change puts the small four-pin **Grove** port in UART (serial) mode at startup. If anything is plugged into it, power off before unplugging it. Leave the port empty for the test. Switching it back to I²C may bring the problem back.
+
+### A. Use a microSD card reader {#sd-card}
+
+1. Slide the **power switch** left to **OFF**. Wait for shutdown to finish, unplug USB, then remove the microSD card and put it in your computer's card reader.
+2. Open **File Explorer** on Windows or **Finder** on Mac. Look for a small drive often called **bootfs**. **Cancel any request to format, erase or initialize a disk.**
+3. Open that drive and find `config.txt` at the top level. Windows may show it as **config** with the type **Text Document**. Copy it to your desktop as a backup. If you can't find the existing file, stop here.
+4. Open the **original on the card** in Notepad or TextEdit in plain-text mode. Go to the end, start a new line and paste the block below. Keep the existing text. If the last section is already `[all]`, add just the `gpio` line. If it's already there, skip the edit.
+
+   ```ini
+   [all]
+   gpio=4=op,dl
+   ```
+
+5. Save with **Ctrl + S** on Windows or **Command + S** on Mac. Check that the name is still `config.txt`. Safely eject the drive, put the card back, slide the power switch right to **ON** and [check the result](#logo-check).
+
+### B. Use SSH or ADB {#ssh-adb}
+
+1. Open a terminal **on your computer** and connect to the **Cardputer Zero**. Use either of these options.
+
+   - **SSH** — Run `ssh your-user@your-card-ip`, replacing both parts with the username and IP address of the card.
+   - **ADB** — If ADB was already enabled, set the **USB Switch** to **Slave** and connect the right-hand **USB-C2** port with a data cable. Run `adb devices`. When the card appears with the status `device`, run `adb shell`. If you can't connect, use [method A](#sd-card).
+
+2. Run the remaining commands **in the card's shell**, one line at a time. If `whoami` prints `root`, omit `sudo` throughout. First check that the file exists.
+
+   ```bash
+   whoami
+   ls -l /boot/firmware/config.txt
+   ```
+
+3. If the file is missing, stop and use [method A](#sd-card). Otherwise, back it up. If asked to overwrite an existing backup, type **n** to keep it. If the copy fails, stop before editing.
+
+   ```bash
+   sudo cp -i /boot/firmware/config.txt /boot/firmware/config.txt.before-grove
+   ```
+
+4. Open the original file. If `nano` is unavailable, use [method A](#sd-card).
+
+   ```bash
+   sudo nano /boot/firmware/config.txt
+   ```
+
+5. Use the arrow keys or **Page Down** to reach the end of the file. On a new line, add the following. If the last section is already `[all]`, add only the second line. Keep the rest of the file unchanged and avoid duplicating the setting.
+
+   ```ini
+   [all]
+   gpio=4=op,dl
+   ```
+
+6. Press **Ctrl + O** (letter O), **Enter**, then **Ctrl + X**. Save any other work and reboot. The connection will close.
+
+   ```bash
+   sudo reboot
+   ```
+
+### Check the result or undo the change {#logo-check}
+
+Give it about a minute. Look for your usual launcher or desktop, then try the keyboard. In Pocket, **Alt + Space** opens the menu and **Esc** closes it. My card booted straight to the 320 × 170 desktop after a normal reboot.
+
+**Still stuck?** Power off before removing the card. In method A, copy your desktop backup back to the boot drive as `config.txt`. In method B, reopen the file in `nano` and remove only the lines you added. If you lost remote access, use the card reader to make the same edit. Save and restart. Other boot problems can look similar.
+
+<details>
+<summary>How to recognize this I²C problem</summary>
+
+On my unit, `sudo dmesg | grep -Ei 'm5ioe1|backlight|1-004f'` showed these messages.
+
+```text
+m5ioe1-gpio 1-004f: Failed to read M5IOE1_REV: -121
+backlight: deferred probe pending: platform: supplier 1-004f not ready
+```
+
+[GPIO4 selects the Grove port mode](https://github.com/CardputerZero/Template/wiki/Peripheral-Development-Guide). Even with the port empty, I could reproduce the communication failure by switching it to I²C. [Driving GPIO4 low at boot](https://www.raspberrypi.com/documentation/computers/config_txt.html#gpio) selects UART early. The onboard I²C bus stays enabled and the [chip that controls the display reset and backlight](https://docs.m5stack.com/en/CardputerZero#pinmap) could respond again.
+
+This is a workaround. Leave Grove in **UART** mode for now. If you need to use an I²C accessory on that port, check with M5Stack support before switching it back.
+
+</details>
+
 ## Troubleshooting and cleanup
 
 | Symptom | First check |
 | --- | --- |
+| M5Stack logo stays on screen and the keyboard is unresponsive | [Try the card reader or SSH/ADB walkthrough](#m5stack-logo) |
 | Black or missing preview | Use a new folder. Check `labwc --version`, `grim` and `wlr-randr` before trying the internal panel |
 | Chinese glyphs are boxes | Install `fonts-noto-cjk` and reopen help. Check GTK with the system Python |
 | Alt + N does nothing | Check NetworkManager with `nmcli radio wifi`. Avoid switching network managers over your only remote connection |

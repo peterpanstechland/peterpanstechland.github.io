@@ -11,6 +11,8 @@ import CardputerHelpDemo from '@site/src/components/CardputerHelpDemo';
 
 # 把 Cardputer Zero 做成口袋 AI 终端
 
+**卡在 M5Stack 开机画面？** [直接看两种恢复方法](#m5stack-logo)。不用先安装 Pocket。
+
 第一次用这台小机器问 Grok，回答还没读完，开头就滚出了屏幕。伸手想拨滚轮，才想起来手里只有一块键盘。解决这个问题的关键是弄清楚 **谁在管这段历史**。对话、终端、阅读器各有一套翻页键。
 
 我把常用操作做进了一个按 `Fn + H` 就能打开的双语帮助页。先试试下面的实机画面。点 **1** 找到 Grok 翻页，再点 **L** 看同一页的英文，点 **4** 对比终端。按 **Esc** 看桌面，点 **Fn+H** 回来。
@@ -254,10 +256,97 @@ pactl list short sources
 
 [客户端](https://github.com/peterpanstechland/cardputer-zero-pocket/blob/main/pocket/voice.py) 取 ES8389 左声道，将 16 kHz、16 位的单声道 PCM 经 SSH 送到 [服务端](https://github.com/peterpanstechland/cardputer-zero-pocket/blob/main/voice/server.py) 的标准输入。程序不主动写录音文件，也不用再开监听端口。识别在 Ubuntu 上离线运行，当前固定为普通话。帮助页切换英文不会改变识别语言。共享同一 tmux 会话的人也能看到草稿，发给 Grok 的文字还会经过相应的云服务。
 
+## 卡在 M5Stack 开机画面怎么办 {#m5stack-logo}
+
+我的 **Cardputer Zero** 开机等了一分钟，屏幕还停在 M5Stack 标志，键盘也没反应。用 USB 连上电脑，发现 Linux 其实已经启动了。我在 `config.txt` 里加了一行，重启后屏幕和键盘就恢复了，原来的系统和文件都还在。
+
+**下面两种方法选一种就行**，改的是同一个文件。第一次接触命令行，建议选 A。
+
+- [A. 用 microSD 读卡器](#sd-card) 适合连不上卡片机、想直接用记事本修改的朋友。
+- [B. 用 SSH 或 ADB](#ssh-adb) 适合还能从电脑登录卡片机的朋友，不用取卡。
+
+这套办法只在 **Zero** 上验证过。修改后，机身上的四针 **Grove** 扩展口会在启动时进入 UART 串口模式。如果接了外设，请先关机再拔，测试时让接口保持空置。切回 I²C 可能会再次卡住。
+
+### A. 用 microSD 读卡器 {#sd-card}
+
+1. 把**电源开关**拨到左侧 **OFF**，等关机完成，拔掉 USB 线。取出 microSD 卡，用读卡器接到电脑上。
+2. Windows 打开**文件资源管理器**，Mac 打开**访达**。找一个容量较小、通常叫 **bootfs** 的盘。**如果电脑提示格式化、抹掉或初始化磁盘，点取消。**
+3. 打开这个盘，在最外层找 `config.txt`。如果 Windows 隐藏了扩展名，看到的可能是名叫 **config** 的“文本文档”。先把它复制到电脑桌面备份。找不到原文件就先停下，不要新建。
+4. 用 Windows 记事本或 Mac 文本编辑的纯文本模式打开**卡上的原文件**。滚动到最底部，另起一行粘贴下面两行，保留原来的内容。如果最后一段已经以 `[all]` 开头，只加第二行即可。已有相同设置就不用重复添加。
+
+   ```ini
+   [all]
+   gpio=4=op,dl
+   ```
+
+5. Windows 按 **Ctrl + S**，Mac 按 **Command + S** 保存。确认文件名还是 `config.txt`。安全弹出这个盘，把卡装回去，电源开关拨到右侧 **ON**，然后[检查是否恢复](#logo-check)。
+
+### B. 用 SSH 或 ADB {#ssh-adb}
+
+1. 在**电脑上**打开终端，任选一种方式连到 **Cardputer Zero**。
+
+   - **SSH** 运行 `ssh your-user@your-card-ip`，把前后两部分换成卡片机的用户名和 IP 地址。
+   - **ADB** 如果以前已开启 ADB，把 **USB Switch** 拨到 **Slave**，用数据线连接右侧 **USB-C2**。运行 `adb devices`，看到卡片机的状态为 `device` 后，再运行 `adb shell`。连不上就用[方法 A](#sd-card)。
+
+2. 后面的命令都在**卡片机的终端里**逐行执行。如果 `whoami` 显示 `root`，后面命令开头的 `sudo` 可以去掉。先检查文件是否存在。
+
+   ```bash
+   whoami
+   ls -l /boot/firmware/config.txt
+   ```
+
+3. 如果提示找不到文件，先停下，改用[方法 A](#sd-card)。找到文件后，执行下面的命令备份。如果询问是否覆盖已有备份，输入 **n** 保留旧备份。复制报错时先不要修改原文件。
+
+   ```bash
+   sudo cp -i /boot/firmware/config.txt /boot/firmware/config.txt.before-grove
+   ```
+
+4. 打开原文件。如果提示没有 `nano`，可以改用[方法 A](#sd-card)。
+
+   ```bash
+   sudo nano /boot/firmware/config.txt
+   ```
+
+5. 用方向键或 **Page Down** 翻到文件末尾，另起一行加上以下内容。如果最后一段已经以 `[all]` 开头，只加第二行。保留原有内容，不要重复添加相同设置。
+
+   ```ini
+   [all]
+   gpio=4=op,dl
+   ```
+
+6. 依次按 **Ctrl + O**（字母 O）、**回车**、**Ctrl + X**，保存并退出。保存好其他工作后运行下面的命令重启，终端连接会断开。
+
+   ```bash
+   sudo reboot
+   ```
+
+### 检查是否恢复，或撤销修改 {#logo-check}
+
+等一分钟左右，看看平时的启动器或桌面有没有出现，再试一下键盘。用 Pocket 的话，按 **Alt + 空格** 打开菜单，按 **Esc** 退出。我的机器正常重启后自动进入了 320 × 170 的桌面。
+
+**还卡着？** 取卡前记得先关机。用方法 A 的话，把电脑桌面上的备份复制回启动盘，文件名保持为 `config.txt`。用方法 B 的话，用 `nano` 重新打开配置，只删除刚才自己加的行。如果远程连不上了，也可以用读卡器删掉新增的行。保存后重新开机。其他启动故障也可能出现类似画面。
+
+<details>
+<summary>怎样判断是不是同一个 I²C 故障</summary>
+
+我在卡片机上执行 `sudo dmesg | grep -Ei 'm5ioe1|backlight|1-004f'`，看到了这些报错。
+
+```text
+m5ioe1-gpio 1-004f: Failed to read M5IOE1_REV: -121
+backlight: deferred probe pending: platform: supplier 1-004f not ready
+```
+
+[GPIO4 负责切换 Grove 接口模式](https://github.com/CardputerZero/Template/wiki/Peripheral-Development-Guide)。我的机器即使没有插外设，只要把 Grove 切到 I²C，就能复现通信故障。[让 GPIO4 在开机时输出低电平](https://www.raspberrypi.com/documentation/computers/config_txt.html#gpio)，可以提前选中 UART 串口模式。板载 I²C 仍然开启，[负责屏幕复位和背光的芯片](https://docs.m5stack.com/en/CardputerZero#pinmap)也能正常应答了。
+
+这是一种临时绕过故障的办法。建议先让 Grove 保持在 **UART** 模式。如果需要用这个口接 I²C 外设，切回去之前建议先联系 M5Stack 售后。
+
+</details>
+
 ## 卡住了，先看哪一段
 
 | 现象 | 最短检查路径 |
 | --- | --- |
+| 一直停在 M5Stack 开机画面，键盘也没反应 | [用读卡器或 SSH／ADB 恢复](#m5stack-logo) |
 | 预览黑屏或没有输出 | 换新目录，检查 `labwc --version`、`grim` 和 `wlr-randr`，先解决无显示器预览再试内屏 |
 | 中文全是方框 | 安装 `fonts-noto-cjk`，重启帮助页。用系统 Python 检查 GTK 绑定 |
 | Alt + N 没反应 | 用 `nmcli radio wifi` 检查 NetworkManager。不要在只有远程连接时贸然切换网络管理器 |
