@@ -15,6 +15,14 @@ slug: /projects
 **实机依据截至 2026-11-04：**手机校准百分比、保留绑定重连、30 灯珠绿→白→绿、D7 测距，以及屏幕预览到蓝牙打印和自动切纸已确认。完整手机场景、语音计时与实际换网仍在联调；[查看功能状态](/zh-Hans/docs/projects/2026/roboplanter/roadmap-evidence)。
 <!-- ROBOPLANTER:END -->
 
+<!-- BK-PICO:START -->
+### [RoboMon BK Pico · PicoCalc 双麦语音开发板](/zh-Hans/docs/projects/2026/bk-pico)
+
+一块采用 Pico 排针布局的 BK7258 开发板。从单板首上电到原厂屏幕、键盘、蓝牙音箱和小智客户端。
+
+[引脚与测点](/zh-Hans/docs/projects/2026/bk-pico/pinout) · [构建步骤](/zh-Hans/docs/projects/2026/bk-pico/build) · [开发记录](/zh-Hans/blog/robomon-bk-pico) · [GitHub](https://github.com/peterpanstechland/RoboMon-BK-Pico)
+<!-- BK-PICO:END -->
+
 # 项目
 
 欢迎来到我的项目作品集。这里的每个项目都代表着从概念到部署的完整过程，展示了 AI、边缘计算和云服务的整合。
@@ -76,4 +84,3 @@ slug: /projects
 - `#ESP32` - ESP32 微控制器
 - `#RaspberryPi` - 树莓派项目
 - `#Jetson` - NVIDIA Jetson
-

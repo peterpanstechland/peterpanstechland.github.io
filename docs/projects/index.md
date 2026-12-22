@@ -15,6 +15,14 @@ You clock out. I'll keep growing. A real plant, a pixel companion and a small pa
 **Field evidence (November 4, 2026):** calibrated YOYO soil percentages, bond-preserving reconnect, 30-pixel status/fill light, D7 ultrasonic readings and screen-preview-to-BLE-printer output with correct proportions and automatic cutting confirmed. Full phone scene-print/focus and network-change acceptance remain outstanding. The web preview never controls hardware.
 <!-- ROBOPLANTER:END -->
 
+<!-- BK-PICO:START -->
+### [RoboMon BK Pico · Dual-mic PicoCalc board](/docs/projects/2026/bk-pico)
+
+A BK7258 module on a Pico header layout. Bring up the stock screen, keyboard, Bluetooth speaker and XiaoZhi client.
+
+[Pin map](/docs/projects/2026/bk-pico/pinout) · [Build guide](/docs/projects/2026/bk-pico/build) · [Build story](/blog/robomon-bk-pico) · [GitHub](https://github.com/peterpanstechland/RoboMon-BK-Pico)
+<!-- BK-PICO:END -->
+
 # Projects
 
 Welcome to my project portfolio. Each project here represents a complete journey from concept to deployment, demonstrating the integration of AI, edge computing, and cloud services.
@@ -76,4 +84,3 @@ Projects are tagged by technology for easy discovery:
 - `#ESP32` - ESP32 microcontroller
 - `#RaspberryPi` - Raspberry Pi projects
 - `#Jetson` - NVIDIA Jetson
-
