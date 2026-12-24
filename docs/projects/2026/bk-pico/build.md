@@ -5,6 +5,8 @@ sidebar_position: 4
 slug: /projects/2026/bk-pico/build
 ---
 
+For F5 Bluetooth audio use the [PC2.1 layout](#pc21-usb). Check the [build script](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/build.py) before preparing your own package.
+
 ## 1 · Pin the SDK
 
 Follow the [development environment guide](https://wiki.lckfb.com/zh-hans/bk7258md/basic/programming-environment-setup.html). Work in a short path without spaces. Start with Git, Python 3.11 in a virtual environment and native GCC. Target builds also need SDK Python dependencies, CMake, Ninja and Arm GNU tools. The Windows script assumes standard MSYS2 paths.
@@ -20,7 +22,7 @@ Expect [SDK revision](https://github.com/bekencorp/bk_avdk_smp/commit/c3b560f3b9
 
 ## 2 · Check the port without a board
 
-LCD1 uses a [Noto Sans SC variable font](https://fonts.google.com/noto/specimen/Noto+Sans+SC). Set `XZ_CJK_FONT` to the variable TTF if it differs from the Windows default below. Ensure `gcc` targets the host.
+PC2 uses a [Noto Sans SC variable font](https://fonts.google.com/noto/specimen/Noto+Sans+SC). Set `XZ_CJK_FONT` to the variable TTF if it differs from the Windows default below. Ensure `gcc` targets the host.
 
 ~~~sh
 python -X utf8 firmware/picocalc_bk7258/verify.py
@@ -44,11 +46,30 @@ python firmware/picocalc_bk7258/build_windows.py ../bk_avdk_smp --toolchain C:/b
 python firmware/xiaozhi_bk7258/build.py ../bk_avdk_smp C:/bk/arm/bin C:/bk/work-xz
 ~~~
 
-Append `stage` to the LCD1 command for project and font preparation alone. [build.py](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/build.py) extracts bus, audio and glyph code using function boundaries. Review generated `port.inc`, `rx.inc` and `ascii.inc` after renames. The full sequence is pre, apinit, ap, cpinit, cp, package. Review `package/build_summary.txt`, the partition map and the linker map. Resolve `aec_proc` from `libaec_v3.a`.
+Append stage to prepare the application only. The script stages `port.inc`, `ascii.inc`, `portal_page.inc` and the Chinese font. PC2 compiles the PicoCalc ADC and PWM drivers directly. The full sequence is pre, apinit, ap, cpinit, cp and package. Check the partition table and confirm that `aec_proc` resolves from `libaec_v3.a` in the link map.
 
-**Reproduction status.** The Windows scripts target Arm GNU 10.3-2021.10. The earlier running LCD1 build used GCC 13.3 with local fixes for Thumb function types in rfft, `-mgeneral-regs-only` on `interrupt.c`, warning flags and Windows file utilities. This publication was checked through project generation and host tests. A clean cross-build, packaging and hardware run of this export remain outstanding.
+PC2 was built and packaged on Windows with Arm GNU 10.3-2021.10. One EVT R1 passed application programming, full readback and startup. Earlier LCD1 builds used a different toolchain. Determine the image length from the current package.
 
-## 4 · Back up, program and verify
+## 3.1 · Optional XiaoZhi PC2.1 Bluetooth speaker {#pc21-usb}
+
+Use `--bt` and a dedicated work directory to include F5 switching. The default PC2 build retains its original layout.
+
+~~~powershell
+python -X utf8 firmware/xiaozhi_bk7258/build.py ../bk_avdk_smp C:/bk/arm/bin C:/bk/work-xzbt --bt
+~~~
+
+| Region | PC2 | PC2.1 |
+| --- | --- | --- |
+| Physical AP, end exclusive | `0x165000` to `0x286000` | `0x165000` to `0x30E000` |
+| Full readback length | `0x121000` | `0x1A9000` |
+| OTA staging | 1428 KiB | 884 KiB remaining, insufficient for this bundle |
+| First user byte | `0x3EB000` | `0x3EB000` |
+
+**USB updates only.** The tested EVT R1 keeps its existing loader and communication firmware. Both still refer to the former OTA offset. PC2.1 uses its first 544 KiB. Never invoke legacy OTA writes. The XiaoZhi registration endpoint only supplies service details. Before the first upgrade, back up the application and extension and verify that every byte from `0x286000` up to but excluding `0x30E000` reads `0xFF`. Stop if occupied. For subsequent updates verify against the current extended image. Verify each device layout independently.
+
+For this verified hardware, loader and CP combination, the USB AP artifact is `package/pc21-usb-ap-0x165000.bin`. Write at `0x165000`. Compare a complete `0x1A9000`-byte readback against the written prefix and unchanged suffix. Rollback must restore the old application and the original 544 KiB extension backup. The `0x121000` example below is for the original layout only.
+
+## 4 · Original layout only · Back up, program and verify
 
 1. Disconnect the carrier and J11 battery. Connect only the board USB-C. Identify CH340K by unplugging and reconnecting. This sample reported `1A86:7522`. Confirm stability and close terminals. Keep a full backup, boot log, revision, partition map and hashes outside Git.
 2. For a blank or unknown board verify capacity and the SDK download instructions for boot, CP and AP. Load the matching full package in the vendor tool. Confirm the ranges and preserve RF calibration and configuration. Stop on a disconnect or unknown layout. A raw `app.bin` lacks the physical CRC packaging.

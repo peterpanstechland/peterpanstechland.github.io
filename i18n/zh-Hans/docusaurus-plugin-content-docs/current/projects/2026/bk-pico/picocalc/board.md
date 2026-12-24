@@ -5,7 +5,7 @@ sidebar_position: 9
 slug: /projects/2026/bk-pico/picocalc/board
 ---
 
-本页使用 `board` 自检应用。无线和 J9 使用 BK 板自己的硬件。`speaker` 示例只注册 `spk` 命令，把 J9 功放关闭。运行小智、蓝牙音箱或普通自检不会自动切换到内置喇叭。
+本页使用 `board` 自检应用。无线和 J9 使用 BK 板自己的硬件。`speaker` 示例只注册 `spk` 命令，把 J9 功放关闭。`board` 的 **RoboMon Audio** 通过 J9 播放。要让手机的声音从底板内置喇叭出来，请用[小智 PC2.1 的 F5 音箱模式](/zh-Hans/docs/projects/2026/bk-pico/xiaozhi#bluetooth)。
 
 | 功能 | 操作 | 实现 |
 | --- | --- | --- |

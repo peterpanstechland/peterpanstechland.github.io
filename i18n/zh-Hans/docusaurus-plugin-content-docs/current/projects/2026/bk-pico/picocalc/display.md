@@ -36,7 +36,7 @@ int screen_check(void)
 
 - 内存颜色使用 RGB565。`pc_lcd_blit` 的 `count` 是像素个数，窗口不能越过 320 × 320。总线上每像素发三个字节，格式为 RGB666。
 - `pc_lcd_indexed` 用 256 组 RGB888 调色板，把 320 × 200 索引帧放在 y=60。完整 320 × 320 帧需要 307,200 字节，可优先更新发生变化的矩形。
-- 小智 LCD1 还有自己的 DMA 局部刷新实现。[小智显示逻辑](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/build.py) 选择的传输方式与这里的自检不同。
+- 小智 PC2 / PC2.1 还有自己的 DMA 局部刷新实现。[小智显示逻辑](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/display.h) 选择的传输方式与这里的自检不同。
 
 ## 背光亮、屏幕白
 

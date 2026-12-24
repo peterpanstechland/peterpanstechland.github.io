@@ -1,56 +1,85 @@
 ---
-title: "06 · 小智 LCD1 和双麦打断"
-description: "离线测试录放，理解字幕、回声消除、语音门限与局域网协议。"
+title: "06 · 小智 PC2.1 与蓝牙音箱"
+description: "双麦回听、F5 蓝牙音箱、内置喇叭、音量与背光设置、2.4 GHz 配网和语音会话。"
 sidebar_position: 7
 slug: /projects/2026/bk-pico/xiaozhi
 ---
 
-## 第一轮只做离线测试
+[实测版本](https://github.com/peterpanstechland/RoboMon-BK-Pico/commit/4c137268f31bbfdfd2e28ee9b9fec8b0e1c875bb) · [客户端源码](https://github.com/peterpanstechland/RoboMon-BK-Pico/tree/main/firmware/xiaozhi_bk7258) · [显示](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/display.h) · [语音门限](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/gate.h) · [实测记录](/zh-Hans/docs/projects/2026/bk-pico/validation)
 
-等串口出现 `BK Pico / xz ready` 和 `LCD 320x320 FIRST FRAME`。第一块样机约 1.46 秒显示首帧。看到「离线待机」后试 V、B，右下角数字应变化。再按 F3 试听 J9。按键定义见 [display.h](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/display.h)。
+RoboMon BK Pico A9.5 EVT R1 上的两颗麦克风配合原厂 PicoCalc V2.0 的左右喇叭。J9 功放保持关闭。左侧模拟滚轮调实际音量，屏幕右下角显示数字音量。
 
-| 按键 | 动作 |
+![小智待机](/img/bk-pico/xz-pc2-home.png) ![F4 设置](/img/bk-pico/xz-pc2-settings.png)
+
+以上为主机调用固件绘制代码输出的 320 × 320 画面，电量、网络和音量均为示例。
+
+## PC2.1 · F5 切换蓝牙音箱 {#bluetooth}
+
+**F5 随页面切换功能**。在 PC2.1 主页按 F5 进入音箱，在[配网列表](#wifi)按 F5 刷新扫描结果。单独运行 `board` 自检程序时，F5 用来检查 microSD。
+
+![蓝牙配对](/img/bk-pico/xz-pc21-pair.png) ![手机音频播放](/img/bk-pico/xz-pc21-playing.png)
+
+界面预览使用模拟计数。PC2.1 是[只用 USB 更新的扩展版](/zh-Hans/docs/projects/2026/bk-pico/build#pc21-usb)，请先看分区说明。PC2 原版保留独立构建。
+
+1. 在主页空闲时按 F5。此时退出小智会话，暂停 Wi-Fi，不采集麦克风。正在对话时先按 Esc 结束。
+2. 手机蓝牙中选择 **RoboMon Audio**。发现窗口 120 秒，仅在需要配对时开启。旧配对失效时先在手机上忽略该设备再搜。
+3. 把滚轮和手机媒体音量调低，选择该设备作为媒体输出。画面显示输入采样率、解码帧及丢弃计数。V/B 调数字音量。手机暂停时输出逐渐归零。F5 或 Esc 退出，解码任务释放 PWM 后回到小智。之前已联网时尝试恢复。
+4. [经典蓝牙 A2DP](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/picocalc_bk7258/ap/speaker.c) 接收 SBC，[重采样器](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/bt_pcm.h)接收 16、32、44.1、48 kHz PCM。立体声先混合，经低通和连续相位采样转换成 16 kHz 单声道，左右喇叭同放。无通话麦克风功能。诊断应用中的蓝牙音箱仍使用 J9。
+
+板端调试时可用 `ap_cmd xz bt` 查询状态，`bton` 打开配对，`btoff` 退出。MODE 0 空闲、1 等待、2 已连接、3 解码任务活跃、4 初始化失败。`FRAMES` 为解码并提交输出的 SBC 帧数。`DROPS` 包含队列满、无效帧和输出失败，不等同于空中丢包率。首次验证已听到手机音频，屏幕帧数随播放增加。退出后 F2 双路回听清楚，再按 F5 成功进入音箱。
+
+## 先离线试声音 {#offline}
+
+1. 参考[构建和恢复](/zh-Hans/docs/projects/2026/bk-pico/build)准备 SDK 和本机备份。安装前关掉底板并拔掉 BK USB-C，J11、J9 和耳机孔留空。对准 1 脚安装后只用底板供电。
+2. 把滚轮调低，按 F3，依次确认左、右各一声。V/B 调数字音量，范围 0 到 25，默认 12。滚轮和数字音量会叠加。
+3. 按 F2，等「本地录音」后说 3 秒。CH1 和 CH2 依次用两只内置喇叭回放。屏幕给出两路 RMS，单位为 PCM 计数。F2 或 Esc 可取消。录音留在内存，回听结束或取消后清除。这项操作不发送语音到服务。
+4. F4 打开设置。上下选择，左右调整。无线网络一项用 Enter 打开，F4 或 Esc 返回。修改后空闲约 1.5 秒写入 EasyFlash。请等保存完成再关机。
+
+| 设置 | 作用 |
 | --- | --- |
-| V / B | J9 数字音量减 / 加，开机 8，范围 0–25 |
-| ↑ / ↓ | 屏幕背光增 / 减 |
-| F2 | 未连接服务时录 3 秒并在本地回放，再按取消 |
-| F3 | 空闲时两声试音 |
-| F1 | 服务就绪时开始，聆听时结束上行，等待或播报时停止 |
-| Esc | 取消当前轮次或本地录放 |
+| 扬声器音量 | 控制本地试音、双麦回听和小智回答。0 为静音 |
+| 双麦回听增强 | 1 到 3 档，默认 2。只用于 F2，本地回听与线上上行增益独立 |
+| 语音打断 | 灵敏、标准、严格、关闭。旧版已保存的灵敏度会继承。容易误触发时先调严格 |
+| 连续对话 | 开启时，回答播完后继续聆听。关闭时，每轮按 F1 开始 |
+| 屏幕与键盘背光 | 两项独立。屏幕 16 到 240，键盘 0 到 240。主页上下也能调屏幕 |
+| 无线网络 | 进入与 F9 相同的页面 |
 
-单板没有键盘也可用串口，逐条发送，等前一个动作结束再继续。
+## F9 配网 {#wifi}
+
+[芯片规格](https://www.bekencorp.com/index/goods/detail/cid/60.html)支持 2.4 GHz 单频 Wi-Fi 6，802.11b/g/n/ax。通信核启用 `WIFI6` 和 `WIFI6_CODE_STACK`。仅开 5 GHz 的热点无法使用。连上并拿到 IP 后读取 SDK 支持模式，数值 2 表示报告支持 HE。这个状态不能用作吞吐率或逐帧调制方式的证据。
+
+![配网方式](/img/bk-pico/xz-pc2-wifi.png) ![选择无线网络](/img/bk-pico/xz-pc2-list.png)
+
+初次升级先离线。即使旧版留有凭据，也要主动选「连接已存网络」。新配置成功后，下次开机自动重连。进入 F9 菜单查看不会断网，开始扫描、切换网络或开启配网热点会断开原会话。
+
+- **扫描附近网络**。选择 2.4 GHz 网络，按 Enter，输入密码，再按 Enter。列表按信号强弱排列，最多显示 24 个名称，F5 刷新。密码掩码显示，退格删除，Esc 取消。输入页闲置 90 秒会清空口令。
+- **手动输入名称**。用键盘输入隐藏网络的名称，再输密码。开放网络可留空。键盘输入支持可打印 ASCII，中文名称可从扫描结果中选取或用手机填写。
+- **用手机配网**。连接屏幕显示的临时热点，用屏上的 12 位随机密码，打开 http://192.168.4.1 。热点使用 WPA2，限一台手机，3 分钟后关闭。页面提供扫描结果、手动名称和可选 HTTPS 服务地址。手机显示「设备已收到」后，设备会关闭热点再连接目标网络，请在 PicoCalc 看 IP 结果。
+- **连接已存网络**。重试上次成功的配置。申请 IP 最长等待约 20 秒。断线后最多重试 3 次。失败后可重新选择，设备不会自行开放配网热点。
+- **忘记已存网络**。再次按 Enter 确认才删除网络配置和关联服务地址。设备身份、音量及背光保留。
+
+固件收到 IP 后才保存新配置。EasyFlash 中的密码属于设备本地敏感数据。请勿分享整片备份、密码或激活码。切换到自建服务时在手机页填写可信 HTTPS OTA 地址。手机页留空使用默认地址。键盘换网保留已有服务地址。
+
+## F1 对话与隐私 {#privacy}
+
+IP 只说明无线网络已连接。返回主页，等服务下发激活码或显示「小智就绪」。激活码只在设备上查看。按 F1 后说话，检测到语音后静音约 700 ms 自动发送，也可再按 F1 提前结束聆听。Esc 取消。回答时可直接插话，或按 F1 停止。没有本地唤醒词。开启连续对话后请用 Esc 结束会话。
+
+默认服务地址为 https://api.tenclass.net/xiaozhi/ota/ 。联网会提交设备标识、软件信息和网络状态，包括 SSID、IP 和信号强度。开始在线会话后发送编码语音。服务可返回 MQTT/UDP 或 WebSocket 参数，固件忽略远程固件下载地址。只连接自己信任的服务。
+
+## 开发与排查
+
+- [音频链路](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/capture.c)每 20 ms 读取两路 16 kHz 差分 ADC，交给 AEC v3。回声参考来自定时器实际输出的 PWM 比较值，包含数字音量和断流衰减。模拟滚轮位置无法读取，回声延迟仍需按装机状态调校。
+- [会话逻辑](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/voice.c)每包上行 60 ms 单声道 Opus。下行 24 kHz 会重采样到 16 kHz。底板 GP26/GP27 对应 P22/P23，40 kHz PWM。标准打断档有 160 ms 保护期和连续 4 帧门限，切换时补发最多 180 ms 前文。
+- [配网逻辑](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/network.h)由语音任务独占，屏幕读取状态快照。手机端[配网页](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/portal.html)随工程一起打包。热点在设备侧接收，先回执，再切换 STA。
+- [主机回归](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/verify.py)覆盖会话、门限、设置、连接失败、重连、清除配置、14 个基础画面和 9 个菜单及待机快照。PC2 首件已通过应用分区完整读回、双通道采集与静音流并行检查、左右输出调用和扫描。装回原厂底板后已实听确认 F3 左右都响、F2 两路人声都清楚，F4 设置可操作。输入实际凭据、获得 IP、激活、在线识别和声学打断仍待验证。
+
+单独接 BK USB-C 时按需执行下列串口命令。pipe 在未连接语音服务时运行，只短时处理 ADC 与数字零输出，返回计数。scan 会断开现有连接。
 
 ~~~text
+ap_cmd xz status
 ap_cmd xz lcd
-ap_cmd xz vol 8
+ap_cmd xz pipe
 ap_cmd xz tone
-ap_cmd xz mic
-ap_cmd xz check
+ap_cmd xz scan
+ap_cmd xz leave
 ~~~
-
-`lcd` 看 ERR、BIOS、KEYS、VOL 和 FRAMES。`mic` 比较双通道峰峰值。`check` 出现 SAY A SENTENCE 后说三秒话。第一遍回放保持安静，第二遍在回放中间插话。观察 `LOCAL / CUT`，时间从回放开始算。本地样本仅存 RAM。听不到时先回到[功放分段检查](/zh-Hans/docs/projects/2026/bk-pico/wireless)。
-
-## 双麦是怎样打断播报的
-
-两颗顶进声麦克风中心相距约 41.5 mm。[capture.c](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/capture.c) 在初始化 VAD 前调用 `bk_audio_osi_funcs_init` 注册回调，采集双路 16 kHz PCM，每 20 ms 每通道 320 点。AEC v3 参考取上一帧送入 J9 的缩放单声道数据，尚未按 DMA 播放位置校准。`dist=2` 是当前 SDK 参数，不能当作实测物理距离。
-
-1. [门限代码](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/gate.h) 在播报最初 8 帧抑制误触发，共 160 ms。
-2. 此后同时要求语音活动检测为真、消回声后平均绝对幅度达到 180。连续 4 帧，即 80 ms，才触发。中间有一帧不够就重新计数。
-3. [会话状态机](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/voice.c) 先静音，发送 `abort`、新一轮 `listen`，再补发最近 180 ms，减少吃掉开头音节。正常播完后下一轮需手动开始。
-
-保持喇叭位置和音量固定，安静回放与中途插话各做 10 次。记录误切、漏切和 CUT 时间。先用 `ap_cmd xz delay 16` 调附加延迟，16 点约 1 ms，再用 `ap_cmd xz gate 180` 调门限。重启还原。`MAX AVG` 是最大帧平均绝对幅度，不能换算为回声衰减量。装壳后按同样的距离和音量复测。
-
-## 再接自己的测试服务
-
-这是适配小智 WebSocket v1 的实验客户端。仅支持可信隔离局域网内的明文、无鉴权 `ws://`。握手包含由设备 MAC 生成的标识。语音与字幕也会经过该连接。请用临时网络和你控制的服务端，避免公网、真实隐私语音和公开终端日志。当前没有官方 OTA 激活、WSS、唤醒词或屏幕配网。
-
-~~~text
-ap_cmd xz wifi SSID PASSWORD
-ap_cmd xz ws ws://192.0.2.10:8000/xiaozhi/v1/
-ap_cmd xz talk
-ap_cmd xz stop
-~~~
-
-上方使用文档保留地址。替换网络名、测试口令、地址和端口。等 Wi-Fi 获得 IP 再发 `ws`，收到 `READY` 再发 `talk`。说完后可主动 `stop`，也可在检测到语音后静音约 700 ms 自动结束，上行最长 15 秒。断开后重新执行 `ws`。
-
-上行单声道 Opus，16 kHz，每包 60 ms。下行每条二进制消息含一包 Opus，时长为 20 ms 的整数倍，解码至 16 kHz。`stt` 和 `tts/sentence_start` 分页显示。字库以简体中文和基础拉丁为主，缺字显示问号。主机已模拟字幕、停止与打断顺序。在线识别率、实际延时和带壳打断仍需实测。

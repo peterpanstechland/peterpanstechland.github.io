@@ -5,7 +5,7 @@ sidebar_position: 9
 slug: /projects/2026/bk-pico/picocalc/board
 ---
 
-Use the `board` diagnostics for these checks. Wireless and J9 belong to the BK board. The `speaker` example registers only the `spk` command group and holds the J9 amplifier off. XiaoZhi, A2DP and standard diagnostics keep their own audio routes.
+Use the `board` diagnostics for these checks. Wireless and J9 belong to the BK board. The `speaker` example registers only the `spk` command group and holds the J9 amplifier off. In `board`, **RoboMon Audio** drives J9. To pair a phone with the built-in speakers, use [F5 in XiaoZhi PC2.1](/docs/projects/2026/bk-pico/xiaozhi#bluetooth).
 
 | Feature | Action | Source |
 | --- | --- | --- |

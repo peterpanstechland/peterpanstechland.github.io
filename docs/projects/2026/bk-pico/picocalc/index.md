@@ -9,6 +9,8 @@ slug: /projects/2026/bk-pico/picocalc
 
 For sound without an external J9 speaker, [build the speaker example](/docs/projects/2026/bk-pico/picocalc/start). Look for `SPK 1.3`, then try S for silence, P for left and right, and V for both microphone takes. For BAT, SD or wireless use the default `board` diagnostics. Power down before inserting or removing the board.
 
+**[XiaoZhi PC2.1](/docs/projects/2026/bk-pico/xiaozhi#bluetooth)** uses these same speakers. F3 checks left and right, F2 replays the two microphones, F4 opens settings and F9 sets up Wi-Fi. Press F5 at home to pair **RoboMon Audio**. This requires the [USB-only build](/docs/projects/2026/bk-pico/build#pc21-usb). The F5 microSD test below belongs to `board`.
+
 [Driver source](https://github.com/peterpanstechland/RoboMon-BK-Pico/tree/main/firmware/picocalc_bk7258) · [Speaker example](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/picocalc_bk7258/examples/speaker/speaker_demo.c) · [40-pin reference](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/hardware/Pinout.csv)
 
 ## Find a driver
@@ -50,10 +52,10 @@ Remove the original Pico. Align 1 with GP0, 40 with VBUS, 39 with VSYS and 38 wi
 
 1. [The bus driver](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/picocalc_bk7258/ap/bk_port.c) requests SPI1 mode 0 at 8 MHz. SCK/MOSI/MISO/CS map to P2/P4/P5/P3. DC uses P8 and reset P25. A completed write still needs a visual check.
 2. [Initialization](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/picocalc_bk7258/ap/picocalc.c) holds reset high 20 ms, low 30 ms and high 150 ms. It selects `0x3A=0x66` and `0x36=0x48`. Sleep out and display on each get 125 ms. RGB565 in memory becomes three bytes of RGB666 on the wire.
-3. LCD1 compares two frames in a dedicated task. After the full first frame it combines changed horizontal bounds in eight-row strips and sends them via DMA. SPI uses the crystal to avoid disturbing the audio PLL. `FRAMES` can stay still on an idle screen.
+3. The XiaoZhi display task compares two frames. After the full first frame it combines changed horizontal bounds in eight-row strips and sends them via DMA. SPI uses the crystal to avoid disturbing the audio PLL. `FRAMES` can stay still on an idle screen.
 
 ## Keys and volume wheel
 
 The STM32 responds at `0x1F` on open-drain software I²C over P35/P36. Write a register, **STOP, wait 16 ms, then read two bytes**. `0x01` reads BIOS, `0x09` returns state and code. States 0/1/2/3 mean idle, down, hold and up. For `0x0B` the second byte holds carrier percentage in bits 0–6 and charging in bit 7. Write lights with `0x85` and `0x8A`. Discard malformed responses.
 
-SW501 is a dual analog potentiometer in the carrier GP26/27 audio path. The original wiring provides no quadrature count or keyboard report for its position. Control J9 with LCD1 V/B or the diagnostic serial volume command.
+SW501 is a dual analog potentiometer in the carrier GP26/27 audio path. The original wiring provides no quadrature count or keyboard report for its position. V/B in XiaoZhi PC2 and PC2.1 changes digital gain on the carrier path. Use `ap_cmd robo vol` in diagnostics for J9.

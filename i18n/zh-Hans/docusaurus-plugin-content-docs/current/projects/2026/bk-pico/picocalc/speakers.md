@@ -7,6 +7,8 @@ slug: /projects/2026/bk-pico/picocalc/speakers
 
 用 `speaker` 示例时，J9 留空，BK 板的 P29 保持低电平。底板两只喇叭直接播放。先拔耳机，把左侧滚轮调低，按 P，再慢慢调大。
 
+使用[小智 PC2.1](/zh-Hans/docs/projects/2026/bk-pico/xiaozhi#bluetooth) 时，按 F3 分别试左右声道，F2 回听双麦。F5 接收手机 A2DP 音频。[重采样器](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/bt_pcm.h)将左右声道混成一路 16 kHz 信号，两只喇叭同时播放。滚轮调节 PWM 输出后的模拟音量。
+
 | 路径 | 物理脚 | Pico | BK7258 | 输出 |
 | --- | --- | --- | --- | --- |
 | 左 | 31 | GP26 | P22 | PWM2 |

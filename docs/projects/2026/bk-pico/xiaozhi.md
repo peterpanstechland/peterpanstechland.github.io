@@ -1,56 +1,81 @@
 ---
-title: "06 · XiaoZhi LCD1 and barge-in"
-description: "Exercise offline playback, captions, echo cancellation, speech gating and the LAN protocol."
+title: "06 · XiaoZhi PC2.1 and Bluetooth audio"
+description: "Test both mics, play phone audio on the built-in speakers, adjust settings and set up 2.4 GHz Wi-Fi."
 sidebar_position: 7
 slug: /projects/2026/bk-pico/xiaozhi
 ---
 
-## Start offline
+[Tested revision](https://github.com/peterpanstechland/RoboMon-BK-Pico/commit/4c137268f31bbfdfd2e28ee9b9fec8b0e1c875bb) · [Source tree](https://github.com/peterpanstechland/RoboMon-BK-Pico/tree/main/firmware/xiaozhi_bk7258) · [Display](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/display.h) · [Speech gate](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/gate.h) · [Bench results](/docs/projects/2026/bk-pico/validation)
 
-Wait for `BK Pico / xz ready` and `LCD 320x320 FIRST FRAME`. First frame took about 1.46 seconds on the sample. Look for 离线待机 (offline idle). Press V and B and check the number at lower right, then F3 for J9. See [display.h](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/display.h).
+PC2 and PC2.1 use both differential microphones on the A9.5 EVT R1 and both speakers on the original PicoCalc V2.0. J9 stays muted. See the [build and recovery notes](/docs/projects/2026/bk-pico/build). Turn power off before fitting the board. Disconnect BK USB-C, J11, J9 and headphones. Power the assembled unit from the carrier alone.
+
+![Home](/img/bk-pico/xz-pc2-home.png) ![Settings](/img/bk-pico/xz-pc2-settings.png)
+
+These 320 × 320 previews use the device renderer with example values. The device interface is in Simplified Chinese.
+
+## PC2.1 · F5 Bluetooth speaker {#bluetooth}
+
+From the **home screen**, F5 opens the speaker in PC2.1. Inside the [Wi-Fi list](#wifi) it refreshes the scan. In the separate `board` diagnostic it checks microSD.
+
+![Pairing](/img/bk-pico/xz-pc21-pair.png) ![Playback](/img/bk-pico/xz-pc21-playing.png)
+
+The previews use example counters. PC2.1 uses an [extended USB-only build](/docs/projects/2026/bk-pico/build#pc21-usb). PC2 remains separately buildable.
+
+1. Press F5 from idle. End any voice conversation with Esc first. Bluetooth speaker mode suspends Wi-Fi and keeps microphones off.
+2. Select **RoboMon Audio** on your phone within 120 seconds. Only open pairing when needed. Forget a stale phone pairing if necessary.
+3. Start with the wheel and phone volume low. Select the device for media output. V/B changes digital volume. The display shows input rate, decoded frames and drops. F5 or Esc disconnects and waits for the decoder to release PWM. If Wi-Fi was up it will attempt to reconnect.
+4. [Classic Bluetooth A2DP](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/picocalc_bk7258/ap/speaker.c) accepts SBC. The [resampler](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/bt_pcm.h) handles 16, 32, 44.1 and 48 kHz, mixes stereo, filters higher rates and feeds both speakers the same 16 kHz signal. This mode has no headset microphone. The standalone diagnostics still route Bluetooth to J9.
+
+The serial command `ap_cmd xz bt` reports status. Replace bt with `bton` to enter or `btoff` to exit. MODE 0 is idle, 1 is waiting, 2 is connected, 3 has an active decoder and 4 indicates an initialization error. `FRAMES` counts decoded SBC frames accepted by the output. `DROPS` includes queue, parser and output failures. The sample played phone audio with a rising frame count. F2 replayed both channels clearly after exit. F5 reopened speaker mode.
+
+## Start offline {#offline}
 
 | Key | Action |
 | --- | --- |
-| V / B | J9 down / up, default 8, range 0–25 |
-| ↑ / ↓ | Screen backlight up / down |
-| F2 | While disconnected, record three seconds and replay. Press again to cancel |
-| F3 | Two tones while idle |
-| F1 | Start when ready, finish sending when listening, stop when waiting or playing |
-| Esc | Cancel the turn or local recording |
+| F3 | Turn the wheel down, test left then right and adjust the analog wheel |
+| F2 | Wait for 本地录音, talk for three seconds, then listen to CH1 and CH2 in order on both speakers. F2 or Esc cancels. Local clips stay in RAM and are cleared after use |
+| V / B | Digital volume 0–25, default 12. The physical wheel adds independent analog attenuation |
+| Up / Down | Adjust display light on the home page |
+| F4 | Up/down selects, left/right adjusts. Enter opens network settings. F4 or Esc returns |
+| F9 | Network options. Opening the menu preserves the current link |
+| F1 | Start a conversation when ready. Press again while listening to finish input, or during playback to stop. Esc aborts |
 
-On a standalone board send these commands one at a time and let each operation finish.
+F4 controls volume, local voice enhancement (default 2 of 3), interruption sensitivity (sensitive, normal, strict, off), continuous conversation, LCD light (16–240), keyboard light (0–240) and Wi-Fi. An existing interruption setting carries forward. Allow about 1.5 seconds of idle time for EasyFlash to save changes.
+
+## Provision Wi-Fi {#wifi}
+
+The [BK7258](https://www.bekencorp.com/en/goods/detail/cid/60.html) supports 2.4 GHz single-band Wi-Fi 6 (802.11b/g/n/ax). The CP enables `WIFI6` and `WIFI6_CODE_STACK`. A 5 GHz-only network will not appear. After receiving an IP the application queries SDK support mode. A value of 2 indicates HE support. It does not measure throughput or per-packet modulation.
+
+![Network setup](/img/bk-pico/xz-pc2-wifi.png) ![Scan](/img/bk-pico/xz-pc2-list.png)
+
+The initial upgrade waits for local confirmation before reusing legacy credentials. A successful selection enables reconnect on further boots. Select an option with the arrow keys and Enter.
+
+1. **Scan** shows up to 24 nearby 2.4 GHz networks ordered by signal strength. F5 refreshes. Enter selects a name. Type the masked password, Backspace edits, Enter submits and Esc cancels. Inactive editing expires after 90 seconds.
+2. **Hidden network** accepts a printable ASCII name and password. Leave the password blank for an open network. Select non-ASCII names from the scan or use a phone.
+3. **Phone setup** starts a single-client WPA2 hotspot for up to 180 seconds. Use the name and random 12-character password on screen. Open http://192.168.4.1 on the phone. Submission acknowledges receipt. The AP closes before the device attempts to join the target network. Check the PicoCalc for the IP result. Esc closes the AP.
+4. **Reconnect** uses the last successful profile. A join waits up to 20 seconds. A dropped link gets up to three retries. The unit stays offline after failure.
+5. **Forget** requires a second Enter. This clears the saved network and associated service URL while keeping the client identity and preferences.
+
+Starting a scan, phone setup or network switch disconnects the prior session. A replacement profile is saved only after an IP is acquired. Treat flash dumps, credentials and activation codes as private. Keyboard entry keeps the saved service URL. The phone page accepts a trusted HTTPS OTA address. Leaving that field blank selects the default service.
+
+## Online conversation {#privacy}
+
+After obtaining an IP, press Enter to return. Follow any activation prompt on the device. Wait for 小智就绪 before F1. Speech ends after around 700 ms of silence following detected speech, or manually with F1. Continuous mode listens again after a reply. Esc ends the conversation. There is no local wake word.
+
+The default endpoint is https://api.tenclass.net/xiaozhi/ota/ . Registration submits device identifiers, application details, SSID, IP and radio status. Online sessions send encoded voice. The server supplies MQTT/UDP or WebSocket parameters. The application ignores remote firmware downloads.
+
+- [Audio](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/capture.c) processes two 16 kHz ADC channels in 20 ms frames. AEC v3 uses recent PWM compare history including digital volume and gaps. Analog wheel position is outside that reference. Tune delay with the actual assembly.
+- [Voice](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/voice.c) sends 60 ms mono Opus packets. A 24 kHz reply is resampled to 16 kHz. GP26/27 use P22/23 and a 40 kHz carrier. Normal interruption has 160 ms grace, four qualifying frames and up to 180 ms pre-roll.
+- [Network policy](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/network.h) runs on the voice task. The LCD uses a status snapshot. The [phone page](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/portal.html) is embedded during staging.
+- [Host tests](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/verify.py) exercise session events, settings, retries, error cases, 14 base screen states and nine additional frames. One PC2 sample passed AP readback, silent concurrent capture and streaming, left/right driver calls and a station scan. On the assembled carrier, F3 sounded on each side, both F2 recordings were intelligible and F4 controls worked. Real credentials, DHCP, activation, recognition and acoustic interruption remain to be verified.
+
+On a standalone BK USB connection, use these commands individually. The offline pipe test discards captured frames and outputs digital zero. Scanning disconnects the current station.
 
 ~~~text
+ap_cmd xz status
 ap_cmd xz lcd
-ap_cmd xz vol 8
+ap_cmd xz pipe
 ap_cmd xz tone
-ap_cmd xz mic
-ap_cmd xz check
+ap_cmd xz scan
+ap_cmd xz leave
 ~~~
-
-Use `lcd` to inspect ERR, BIOS, KEYS, VOL and FRAMES. Compare both peak-to-peak levels with `mic`. For `check` speak for three seconds after SAY A SENTENCE. Stay quiet during the first replay and interrupt midway on a second run. `LOCAL / CUT` measures time from playback start. The local clip stays in RAM. For silence see [amplifier checks](/docs/projects/2026/bk-pico/wireless).
-
-## How speech interrupts playback
-
-The top-port microphones are about 41.5 mm apart. [capture.c](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/capture.c) registers callbacks via `bk_audio_osi_funcs_init` before VAD. Dual 16 kHz PCM delivers 320 samples per channel per 20 ms. AEC v3 references the previous scaled mono frame sent to J9. Alignment with the DMA playhead is uncalibrated. `dist=2` is an SDK setting, separate from the measured spacing.
-
-1. [The gate](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/gate.h) ignores the first eight frames, 160 ms, to avoid startup triggers.
-2. Require voice activity and post-AEC mean absolute level at least 180 for four consecutive frames, 80 ms. A missed frame resets the count.
-3. [The session logic](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/voice.c) mutes audio, sends `abort` then a new `listen` and forwards the last 180 ms to preserve initial syllables. Start the next turn manually after normal playback.
-
-Keep distance, volume and speaker position fixed. Run ten silent replays and ten interrupted replays. Log false cuts, missed cuts and CUT times. Adjust `ap_cmd xz delay 16` first (16 samples ≈ 1 ms), then `ap_cmd xz gate 180`. Settings reset on reboot. MAX AVG is the largest frame mean absolute value. It cannot yield echo return loss enhancement. Repeat in the enclosure.
-
-## Use a controlled server
-
-This experimental XiaoZhi WebSocket v1 client supports plaintext unauthenticated `ws://` on an isolated trusted LAN. The handshake sends MAC-derived identifiers. Audio and captions cross that link. Use a temporary network and your own server. Avoid public endpoints, private speech and public logs. Official OTA activation, WSS, wake word and on-screen provisioning are absent.
-
-~~~text
-ap_cmd xz wifi SSID PASSWORD
-ap_cmd xz ws ws://192.0.2.10:8000/xiaozhi/v1/
-ap_cmd xz talk
-ap_cmd xz stop
-~~~
-
-Replace the network, temporary password, documentation-only address and port. Wait for an IP before `ws` and READY before `talk`. Use `stop` or allow about 700 ms of silence after speech. Uplink is capped at 15 seconds. Reissue `ws` after disconnect.
-
-Uplink Opus is mono at 16 kHz in 60 ms packets. Downlink expects one Opus packet per binary message in multiples of 20 ms decoded at 16 kHz. The UI paginates `stt` and `tts/sentence_start` messages. Simplified Chinese and basic Latin are supported, with question marks for missing glyphs. Host tests simulate captions, stop and interruption order. Live recognition, latency and enclosed performance remain unmeasured.

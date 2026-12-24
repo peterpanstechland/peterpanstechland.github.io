@@ -9,6 +9,8 @@ slug: /projects/2026/bk-pico/picocalc
 
 只想让整机发声？从 [构建内置喇叭示例](/zh-Hans/docs/projects/2026/bk-pico/picocalc/start) 开始。屏幕出现 `SPK 1.3` 后，按 S 检查静音，P 试左右，V 回听两路麦克风。**无需外接 J9**。如果要读 BAT、测 SD 或无线，使用默认 `board` 自检程序。安装和拆卸前先断电。
 
+**[小智 PC2.1](/zh-Hans/docs/projects/2026/bk-pico/xiaozhi#bluetooth)** 也用这两只喇叭。F3 试左右，F2 回听双麦，F4 设置，F9 配网。主页按 F5 即可配对 **RoboMon Audio**，需使用 [USB 更新的扩展版](/zh-Hans/docs/projects/2026/bk-pico/build#pc21-usb)。下文的 F5 读卡只适用于 `board` 自检。
+
 [驱动源码](https://github.com/peterpanstechland/RoboMon-BK-Pico/tree/main/firmware/picocalc_bk7258) · [内置喇叭示例](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/picocalc_bk7258/examples/speaker/speaker_demo.c) · [40 针引脚表](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/hardware/Pinout.csv)
 
 ## 按外设查找
@@ -50,10 +52,10 @@ slug: /projects/2026/bk-pico/picocalc
 
 1. [总线代码](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/picocalc_bk7258/ap/bk_port.c) 配 SPI1 模式 0，目标 8 MHz。SCK/MOSI/MISO/CS 为 P2/P4/P5/P3，DC 为 P8，复位为 P25。屏幕写入成功只表明传输完成，最后还得看实物。
 2. [初始化序列](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/picocalc_bk7258/ap/picocalc.c) 依次复位高 20 ms、低 30 ms、高 150 ms。`0x3A=0x66`，`0x36=0x48`。退出休眠和开屏各留 125 ms。软件 RGB565 转成线上 RGB666，每像素发三字节。
-3. LCD1 独立任务对比两帧。首帧全刷，之后每 8 行合并左右变化区间，用 DMA 发送。SPI 走晶振时钟，避免调整音频 PLL。屏幕静止时 `FRAMES` 可以不变。
+3. 小智显示任务对比两帧。首帧全刷，之后每 8 行合并左右变化区间，用 DMA 发送。SPI 走晶振时钟，避免调整音频 PLL。屏幕静止时 `FRAMES` 可以不变。
 
 ## 键盘和滚轮
 
 STM32 从地址 `0x1F`，由 P35/P36 软件开漏 I²C 驱动。写寄存器后 **STOP，等待 16 ms，再单独读两字节**。`0x01` 读 BIOS，`0x09` 读状态与键码，状态 0/1/2/3 对应空闲、按下、按住、释放。`0x0B` 读底板电量，第二字节低 7 位为百分比，最高位为充电标志。背光写命令为 `0x85` 和 `0x8A`。异常应答丢弃，避免误按。
 
-左侧 SW501 是双联模拟电位器，位于底板 GP26/27 的声音路径。原线束没有提供 A/B 相计数，也没有经键盘接口上报位置。要调 BK 上的 J9，用 LCD1 的 V/B 或自检串口音量命令。
+左侧 SW501 是双联模拟电位器，位于底板 GP26/27 的声音路径。原线束没有提供 A/B 相计数，也没有经键盘接口上报位置。小智 PC2 和 PC2.1 的 V/B 改变内置喇叭的数字音量。要调 BK 上的 J9，用自检程序的 `ap_cmd robo vol` 命令。

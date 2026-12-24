@@ -5,6 +5,8 @@ sidebar_position: 6
 slug: /projects/2026/bk-pico/wireless
 ---
 
+以下命令适用于 `board` 自检版。需要手机通过 PicoCalc 内置喇叭播放时，请用[小智 PC2.1 的 F5 音箱模式](/zh-Hans/docs/projects/2026/bk-pico/xiaozhi#bluetooth)。这两个应用的设备名相同，音频出口不同。
+
 ## 先让 J9 发声
 
 用板级自检程序，串口 115200 8N1，无流控，每次发送一行。断电将同一只喇叭的两根线分别接 **J9.1 SPK_LOAD_P** 和 **J9.2 SPK_LOAD_N**。可从 8 Ω、1 W 候选单元和低音量开始验证。两端都是桥接输出，任何一端都不能接地或接普通示波器地夹。需要测差分输出时使用合适的差分探头。

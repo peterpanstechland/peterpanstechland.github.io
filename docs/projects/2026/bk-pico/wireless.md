@@ -5,6 +5,8 @@ sidebar_position: 6
 slug: /projects/2026/bk-pico/wireless
 ---
 
+This page describes the board diagnostics. For Bluetooth media on the internal speakers, use [XiaoZhi PC2.1 with F5](/docs/projects/2026/bk-pico/xiaozhi#bluetooth). The applications share a Bluetooth name and use different audio outputs.
+
 ## Start with a J9 tone
 
 Use the diagnostic app at 115200 8N1 without flow control. Send one line at a time. With power off connect one speaker between **J9.1 SPK_LOAD_P** and **J9.2 SPK_LOAD_N**. An 8 Ω, 1 W unit is a candidate for low-level tests. Both outputs are driven. Never ground either terminal or attach a grounded scope clip there. Use a suitable differential probe for output measurements.

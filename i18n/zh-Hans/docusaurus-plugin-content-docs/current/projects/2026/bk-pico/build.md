@@ -5,6 +5,8 @@ sidebar_position: 4
 slug: /projects/2026/bk-pico/build
 ---
 
+要使用 F5 蓝牙音箱，请先看 [PC2.1 分区说明](#pc21-usb)和[小智构建脚本](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/build.py)。
+
 ## 1 · 固定 SDK
 
 从 [立创开发环境说明](https://wiki.lckfb.com/zh-hans/bk7258md/basic/programming-environment-setup.html)准备工具。以下命令从短路径运行，避免路径含空格。使用 Python 3.11、Git、主机 GCC 和独立 Python 环境。目标板还需要 SDK 的 Python 依赖、CMake、Ninja、Arm GNU 工具链。Windows 脚本按 MSYS2 默认目录编写。
@@ -44,15 +46,34 @@ python firmware/picocalc_bk7258/build_windows.py ../bk_avdk_smp --toolchain C:/b
 python firmware/xiaozhi_bk7258/build.py ../bk_avdk_smp C:/bk/arm/bin C:/bk/work-xz
 ~~~
 
-给小智命令末尾加 `stage` 可仅准备工程和字库。[build.py](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/build.py) 还会按函数边界提取板级收发、总线和字形代码。重命名函数后检查生成的 `port.inc`、`rx.inc` 和 `ascii.inc`。完整构建依次经过 pre、apinit、ap、cpinit、cp、package。检查工作目录的 `package/build_summary.txt`、分区表和链接映射，确认 `aec_proc` 来自 `libaec_v3.a`。
+给小智命令末尾加 stage 可仅准备工程。脚本会生成 `port.inc`、`ascii.inc`、`portal_page.inc` 和中文字库。双麦和 PWM 驱动直接从 PicoCalc 目录编译。完整构建按 pre、apinit、ap、cpinit、cp、package 顺序执行，请检查分区表与链接映射，确认 `aec_proc` 来自 `libaec_v3.a`。
 
-**复现边界**。Windows 脚本以 Arm GNU 10.3-2021.10 为起点。历史实机 LCD1 使用 GCC 13.3 和本地构建调整，涉及 rfft 汇编的 Thumb 函数标记、`interrupt.c` 的 `-mgeneral-regs-only`、警告选项和 Windows 文件工具。本次公开版验证到工程生成和主机测试。尚未在全新环境完成交叉编译、打包及上板，不保证直接得到历史镜像。
+PC2 已用 Windows 和 Arm GNU 10.3-2021.10 完成双核编译与打包，一块 EVT R1 已完成应用分区下载、完整读回和启动检查。历史 LCD1 使用不同的工具链。不要混用旧版镜像和新版的烧录尺寸。
 
-## 4 · 备份、写入和读回
+## 3.1 · 小智 PC2.1 蓝牙音箱扩展版 {#pc21-usb}
+
+只有要用 F5 切换蓝牙音箱时才加 `--bt`。PC2 默认构建保留原分区。扩展版使用独立工作目录。
+
+~~~powershell
+python -X utf8 firmware/xiaozhi_bk7258/build.py ../bk_avdk_smp C:/bk/arm/bin C:/bk/work-xzbt --bt
+~~~
+
+| 区域 | 原版 PC2 | 扩展版 PC2.1 |
+| --- | --- | --- |
+| AP 物理范围，左闭右开 | `0x165000` 到 `0x286000` | `0x165000` 到 `0x30E000` |
+| AP 完整读回长度 | `0x121000` | `0x1A9000` |
+| OTA 暂存区 | 1428 KiB | 剩余 884 KiB，不能存放新包 |
+| 用户区起点 | `0x3EB000` | `0x3EB000` |
+
+**扩展版只允许 USB 更新。** 这块 EVT R1 沿用已验证的引导和通信核，它们仍保留原 OTA 位置记录。应用占用其中前 544 KiB。禁止调用旧版 OTA 写入功能。小智服务登记所用的 OTA 接口只负责获取连接信息。首次从 PC2 升级时完整备份应用和待扩展范围，核实 `0x286000` 至 `0x30E000` 之前全为 `0xFF`。若有数据，先停止。扩展版后续升级应核对既有扩展镜像，不能再按空白处理。不要跨设备套用本机布局。
+
+同型号同布局且已核对引导和通信核时，使用构建产生的 `package/pc21-usb-ap-0x165000.bin`，从 `0x165000` 写入。重新读回 `0x1A9000` 字节，比较镜像及剩余未写区。回退前要同时恢复原应用和扩展前备份的 544 KiB。以下 `0x121000` 读回命令只适用于原版。
+
+## 4 · 仅限原分区 · 备份、写入和读回
 
 1. 取下底板，拔掉 J11 电池。只用板上 USB-C 连接。按拔插变化找 CH340K，本机硬件 ID 为 `1A86:7522`。确认串口稳定，关闭占用它的终端。保存原启动日志、板号、分区表、完整备份和校验值到仓库外。
 2. 空板或未知布局先核对模组容量、SDK 的下载说明、引导、CP 和 AP 分区。用对应下载工具加载同一构建的完整包，按包说明核对地址和范围，保留射频校准与配置区。布局不明或串口掉线时停止。不能把裸 `app.bin` 当成带 CRC 的物理分区。
-3. **仅作已知布局的读回示例**。这块样机的 AP 区从 `0x165000` 开始，长度 `0x121000`，结束位置 `0x286000` 不包含在内。以下命令用匹配版本的工具，COMxx 换成本机串口。在空目录执行。它只读 AP，不能代替整机备份。
+3. **仅作已知布局的读回示例**。这块样机升级前的 AP 区从 `0x165000` 开始，长度 `0x121000`，结束位置 `0x286000` 不包含在内。以下命令用匹配版本的工具，COMxx 换成本机串口。在空目录执行。它只读 AP，不能代替整机备份。
 
 ~~~text
 bk_loader.exe read -p COMxx --reset_type 0 -g 160 -b 921600 -r -f backup.bin@0x165000-0x121000

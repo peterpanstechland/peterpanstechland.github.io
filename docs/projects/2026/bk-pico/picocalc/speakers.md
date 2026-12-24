@@ -7,6 +7,8 @@ slug: /projects/2026/bk-pico/picocalc/speakers
 
 For the `speaker` application leave J9 open. BK P29 stays low. Remove headphones, start with the wheel low, press P and raise the level gradually.
 
+In [XiaoZhi PC2.1](/docs/projects/2026/bk-pico/xiaozhi#bluetooth) use F3 to test each channel and F2 to replay both mics. F5 accepts phone audio over A2DP. The [resampler](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/bt_pcm.h) sends one 16 kHz mix to both channels. The wheel adjusts analog volume after PWM.
+
 | Path | Header | Pico | BK7258 | Output |
 | --- | --- | --- | --- | --- |
 | Left | 31 | GP26 | P22 | PWM2 |

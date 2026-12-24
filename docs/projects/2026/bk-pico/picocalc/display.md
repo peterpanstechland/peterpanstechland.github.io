@@ -36,7 +36,7 @@ int screen_check(void)
 
 - Callers supply RGB565. The `count` argument counts pixels. The entire rectangle must fit. Each pixel takes three bytes of RGB666 on the wire.
 - `pc_lcd_indexed` centers a 320 × 200 indexed frame at y=60 with a 256-entry RGB888 palette. A full 320 × 320 transfer takes 307,200 bytes. Update only changed rectangles when possible.
-- [XiaoZhi LCD1](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/build.py) uses a separate DMA path for partial refreshes.
+- [XiaoZhi PC2 / PC2.1](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/xiaozhi_bk7258/display.h) uses a separate DMA path for partial refreshes.
 
 ## Backlight works but the screen stays white
 
