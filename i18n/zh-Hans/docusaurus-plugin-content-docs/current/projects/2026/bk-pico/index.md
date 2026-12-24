@@ -5,7 +5,9 @@ sidebar_position: 1
 slug: /projects/2026/bk-pico
 ---
 
-**RoboMon BK Pico · A9.5 EVT R1** 把一块 BK7258 模组、双麦克风、数字功放和单节锂电电源放在 21 × 72 mm 的板上。两排通孔沿用 Pico 的位置。装进 ClockworkPi PicoCalc 后，可以直接用原装键盘和 320 × 320 屏，把声音从板上 J9 接到一只喇叭。
+**RoboMon BK Pico · A9.5 EVT R1** 把一块 BK7258 模组、双麦克风、数字功放和单节锂电电源放在 21 × 72 mm 的板上。两排通孔沿用 Pico 的位置。装进 ClockworkPi PicoCalc 后，可以直接用原装键盘和 320 × 320 屏，还能用底板的两只喇叭和音量轮。J9 供外接喇叭使用。
+
+**[PicoCalc 驱动中心](/zh-Hans/docs/projects/2026/bk-pico/picocalc)**　[快速构建](/zh-Hans/docs/projects/2026/bk-pico/picocalc/start) · [屏幕](/zh-Hans/docs/projects/2026/bk-pico/picocalc/display) · [键盘](/zh-Hans/docs/projects/2026/bk-pico/picocalc/keyboard) · [电量](/zh-Hans/docs/projects/2026/bk-pico/picocalc/battery) · [内置喇叭](/zh-Hans/docs/projects/2026/bk-pico/picocalc/speakers) · [双麦](/zh-Hans/docs/projects/2026/bk-pico/picocalc/microphones)
 
 ![小智离线待机](/img/bk-pico/idle.png) ![小智字幕样例](/img/bk-pico/subtitle-demo.png)
 
@@ -17,12 +19,14 @@ slug: /projects/2026/bk-pico
 | --- | --- | --- |
 | 一块刚焊好的板 | [断电检查和单板上电](/zh-Hans/docs/projects/2026/bk-pico/hardware) → [引脚图](/zh-Hans/docs/projects/2026/bk-pico/pinout) | VSYS 有电，3V3 正常，有启动日志 |
 | 电脑，还没拿到板 | [源码、SDK 与主机测试](/zh-Hans/docs/projects/2026/bk-pico/build) | 引脚、总线、电量计和 14 个界面状态测试通过 |
-| 一套原厂 PicoCalc | [底板自检](/zh-Hans/docs/projects/2026/bk-pico/picocalc) → [无线和音频](/zh-Hans/docs/projects/2026/bk-pico/wireless) | 彩条、键码、J9 短音和手机播放分别确认 |
+| 一套原厂 PicoCalc | [底板自检](/zh-Hans/docs/projects/2026/bk-pico/picocalc) → [无线和音频](/zh-Hans/docs/projects/2026/bk-pico/wireless) | 彩条、键码、BAT 和底板左右喇叭 |
 | 想做语音终端 | [小智 LCD1](/zh-Hans/docs/projects/2026/bk-pico/xiaozhi) → [验证和排障](/zh-Hans/docs/projects/2026/bk-pico/validation) | 先做离线录放，再接自己的服务测试打断 |
 
-## 两个程序如何选
+## 如何选择应用
 
-**板级自检**用 `ap_cmd robo`。它提供 PicoCalc 外设测试、Wi-Fi、BLE 状态服务和经典蓝牙音箱。**小智 LCD1** 用 `ap_cmd xz`，复用总线和音频驱动，应用核关闭蓝牙，增加中文界面、双麦采集和语音会话。两者是独立构建的应用。切换前先保留能恢复的备份。
+**内置喇叭示例**使用 `ap_cmd spk`。按 P 试音、V 双麦回听，滚轮实时调音量。`board` 和小智继续使用各自的音频路径。
+
+**板级自检**用 `ap_cmd robo`。它提供 PicoCalc 外设测试、Wi-Fi、BLE 状态服务和经典蓝牙音箱。**小智 LCD1** 用 `ap_cmd xz`，复用总线和音频驱动，应用核关闭蓝牙，增加中文界面、双麦采集和语音会话。各应用独立构建。切换前先保留能恢复的备份。
 
 首次上电只用一处供电。安装前核对 USB-C 朝向、排针高度、天线净空和板尾长度。相同孔距不能保证适配原 Pico 外壳、所有电气功能或固件。
 
@@ -37,7 +41,7 @@ slug: /projects/2026/bk-pico
 - [01 · 首次上电和硬件](/zh-Hans/docs/projects/2026/bk-pico/hardware) · 沿电源路径定位测点，区分板载电池、底板供电与喇叭输出。
 - [02 · 40 针和 11 个测试点](/zh-Hans/docs/projects/2026/bk-pico/pinout) · 核对物理脚号、Pico 标记和 BK GPIO，按探测面查找测试点。
 - [03 · 构建、下载与恢复](/zh-Hans/docs/projects/2026/bk-pico/build) · 固定 SDK 版本，运行主机测试，区分完整包与应用分区，并验证读回。
-- [04 · 屏幕、键盘和底板](/zh-Hans/docs/projects/2026/bk-pico/picocalc) · 用彩条与按键事件检验 SPI 和 I²C，排查背光、存储与滚轮。
+- [04 · PicoCalc](/zh-Hans/docs/projects/2026/bk-pico/picocalc) · 用彩条与按键事件检验 SPI 和 I²C，排查背光、存储与滚轮。
 - [05 · 板载音频、蓝牙和 Wi-Fi](/zh-Hans/docs/projects/2026/bk-pico/wireless) · 从一声测试音到手机音乐，读取 BLE 状态并逐步验证网络。
 - [06 · 小智 LCD1 和双麦打断](/zh-Hans/docs/projects/2026/bk-pico/xiaozhi) · 离线测试录放，理解字幕、回声消除、语音门限与局域网协议。
 - [07 · 实测记录和排障](/zh-Hans/docs/projects/2026/bk-pico/validation) · 首件的供电故障、显示性能、音频时钟与复测清单。

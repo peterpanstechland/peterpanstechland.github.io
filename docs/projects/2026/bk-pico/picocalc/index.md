@@ -1,9 +1,30 @@
 ---
-title: "04 · Display, keyboard and carrier"
-description: "Check SPI and I²C with color bars and key events, then test storage and audio."
-sidebar_position: 5
+title: "04 · PicoCalc"
+description: "Bring up a factory PicoCalc with BK7258. Find source, sample calls and tests for every peripheral."
+sidebar_position: 1
 slug: /projects/2026/bk-pico/picocalc
 ---
+
+**RoboMon BK Pico A9.5 EVT R1 × ClockworkPi PicoCalc V2.0**
+
+For sound without an external J9 speaker, [build the speaker example](/docs/projects/2026/bk-pico/picocalc/start). Look for `SPK 1.3`, then try S for silence, P for left and right, and V for both microphone takes. For BAT, SD or wireless use the default `board` diagnostics. Power down before inserting or removing the board.
+
+[Driver source](https://github.com/peterpanstechland/RoboMon-BK-Pico/tree/main/firmware/picocalc_bk7258) · [Speaker example](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/firmware/picocalc_bk7258/examples/speaker/speaker_demo.c) · [40-pin reference](https://github.com/peterpanstechland/RoboMon-BK-Pico/blob/main/hardware/Pinout.csv)
+
+## Find a driver
+
+| Task | Entry point or check |
+| --- | --- |
+| [Build and first boot](/docs/projects/2026/bk-pico/picocalc/start) | `board` / `speaker` · SDK 3.1.1.9 |
+| [Display and SPI](/docs/projects/2026/bk-pico/picocalc/display) | 320 × 320 · RGB565 → RGB666 |
+| [Keyboard and lights](/docs/projects/2026/bk-pico/picocalc/keyboard) | `0x1F` · BIOS / DOWN / HOLD / UP |
+| [Carrier and BK batteries](/docs/projects/2026/bk-pico/picocalc/battery) | BAT · CW2015 · BQ25185 |
+| [Speakers and volume wheel](/docs/projects/2026/bk-pico/picocalc/speakers) | GP26 / GP27 · 16 kHz PCM · 40 kHz PWM |
+| [Dual microphones](/docs/projects/2026/bk-pico/picocalc/microphones) | V · PLAY 1 / PLAY 2 · G VOICE |
+| [microSD, external RAM and UART](/docs/projects/2026/bk-pico/picocalc/storage) | F5 · F6 · F7 |
+| [Onboard I/O and wireless](/docs/projects/2026/bk-pico/picocalc/board) | LED · J9 · BLE · A2DP · Wi-Fi |
+
+**Verification**  The unit displayed pixels, reported keys and BAT, and passed listening checks for both speakers, the wheel and both microphones. SPK 1.3 eliminated the extra sound at the end of each probe. Voice profile 2 was clear. The published driver split passed host tests and dual-core builds. It has not been flashed for another acoustic check. The F keys below apply to `board` diagnostics.
 
 ## Fit with power off
 
